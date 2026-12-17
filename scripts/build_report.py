@@ -171,7 +171,7 @@ def main(rd: Path, out: Path):
     # ---------------------------------------------------------------- activity 4
     doc.add_heading("3. Implementation", 1)
     doc.add_paragraph(
-        "The code is in the skinlesion Python package (Lab_Project folder). The model definition is copied unchanged from the Assignment-2 notebook "
+        "The code is in the skinlesion Python package, published at https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved. The model definition is copied unchanged from the Assignment-2 notebook "
         "(dropout 0 gives exactly the original network). The data pipeline reproduces Assignment 2's sampling and split code, so every model "
         "sees the same training, validation and test images. Configurations: baseline (Assignment-2 settings), improved, and an ablation "
         "(improved_no_pretrain) without ImageNet transfer. Each run saves best_model.pt, history.csv, results.json, test probabilities and the "
@@ -278,7 +278,8 @@ def main(rd: Path, out: Path):
     doc.add_heading("6. Deliverables", 1)
     for t in ["Original paper: Liu H. et al., Sci. Rep. 15, 6116 (2025), https://doi.org/10.1038/s41598-025-90418-0 (no official code released).",
               "Assignment-2 implementation: https://github.com/itzabdurrehman01/skin-lesion-psa-eca-reproduction",
-              "Lab project code: Lab_Project/skinlesion (package), notebooks/Lab_Project_Colab.ipynb (executed experiments), app/app.py (interface).",
+              "Lab project repository: https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved",
+              "Lab project code: skinlesion/ (package), notebooks/Lab_Project_Colab.ipynb (executed experiments), app/app.py (interface).",
               "Outputs: results/<model>/best_model.pt, history.csv, results.json, test_confusion_matrix.csv; results/comparison.csv, robustness.json, figures/."]:
         doc.add_paragraph(t, style="List Bullet")
     doc.add_heading("Contribution statement", 2)
