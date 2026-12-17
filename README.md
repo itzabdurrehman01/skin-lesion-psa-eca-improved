@@ -55,6 +55,8 @@ With your own GPU instead: `python -m skinlesion.run --download --out results` (
 pip install -r requirements.txt
 streamlit run app/app.py
 ```
+On Windows you can instead double-click `run_app.bat`: it installs any missing libraries the first time and opens the app in your browser.
+
 * **Analyse an image**: upload a dermoscopy image, or pick a held-out test image. Both models' predictions, class probabilities and Grad-CAM maps are shown side by side.
 * **Original vs improved**: headline metrics, the comparison table, per-class charts, confusion matrices, learning curves and compute cost.
 * **Robustness**: macro-F1 under each image perturbation.
