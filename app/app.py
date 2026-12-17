@@ -47,6 +47,7 @@ ORDER = ["baseline", "improved", "improved_no_pretrain"]
 FONT_BODY = "'Schibsted Grotesk', 'Segoe UI', system-ui, sans-serif"
 FONT_DISPLAY = "'Young Serif', Georgia, serif"
 PLOT_CFG = {"displayModeBar": False}
+REPO_URL = "https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved"
 
 CSS = """
 <style>
@@ -236,6 +237,7 @@ with st.sidebar:
         html("<p class='fine'>No trained models in this folder yet.</p>")
     cam_alpha = st.slider("Heatmap strength", 0.0, 0.9, 0.5, 0.05)
     st.divider()
+    st.markdown(f"[Source code on GitHub]({REPO_URL})")
     st.caption("A research and teaching prototype trained on ISIC 2019. It is not a medical device and must not be used "
                "for diagnosis. Show any skin lesion that worries you to a dermatologist.")
 
@@ -512,6 +514,10 @@ results, and co-wrote the report.
 
 **Hamza Azeem** analysed the reproduced model and gathered evidence for its limitations, reviewed the literature on
 improvement techniques, prepared figures and results, and co-wrote the report.
+
+### Code
+- Lab project: [skin-lesion-psa-eca-improved](https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved)
+- Assignment 2 baseline: [skin-lesion-psa-eca-reproduction](https://github.com/itzabdurrehman01/skin-lesion-psa-eca-reproduction)
 
 ### Sources
 Liu H. et al., *Scientific Reports* 15, 6116 (2025).
