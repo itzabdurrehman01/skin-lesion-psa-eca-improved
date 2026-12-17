@@ -2,6 +2,9 @@
 
 CS-444 Deep Learning, Fall 2026, Air University Islamabad. Muhammad Abdur Rehman, Hassan Zameer, Hamza Azeem.
 
+- **This repository (lab project):** https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved
+- **Assignment 2 (baseline re-implementation):** https://github.com/itzabdurrehman01/skin-lesion-psa-eca-reproduction
+
 This project continues Assignment 2, where we re-implemented Liu et al. (2025), *A skin disease classification model based on multi scale combined efficient channel attention module* (Sci. Rep. 15:6116). We keep that model as the **baseline**, show four of its limitations with evidence, fix them in an **improved** model, and compare the two on the same data.
 
 ## Limitations (evidence from the Assignment-2 run) and fixes
@@ -40,7 +43,7 @@ Lab_Project/
 ## How to run
 
 ### 1. Train and evaluate (Google Colab, GPU, about 45-60 min)
-1. Copy the `Lab_Project` folder to Google Drive as `MyDrive/DL_Lab_Project`, or zip it and upload the zip when the notebook asks.
+1. Clone or download this repository (`git clone https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved Lab_Project`). Copy the `Lab_Project` folder to Google Drive as `MyDrive/DL_Lab_Project`, or zip it and upload the zip when the notebook asks.
 2. Open `notebooks/Lab_Project_Colab.ipynb` in Colab, choose **Runtime → Change runtime type → T4 GPU**, and **Run all**. Enter your Kaggle username and API token if asked.
 3. The notebook trains baseline, improved and ablation, then evaluates them, runs the robustness test, draws Grad-CAM maps and builds the comparison. Results are saved on Drive; if Colab disconnects, run it again and finished models are skipped.
 4. Download `lab_project_results.zip` and unzip it into `Lab_Project/`, so that `Lab_Project/results/improved/best_model.pt` exists.
