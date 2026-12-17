@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+results/
+work/
+*.pt
+*.npy
+*.zip
+Lab_Project_Report.docx
+.ipynb_checkpoints/
