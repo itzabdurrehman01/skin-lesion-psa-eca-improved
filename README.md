@@ -7,6 +7,11 @@ CS-444 Deep Learning, Fall 2026, Air University Islamabad. Muhammad Abdur Rehman
 
 This project continues Assignment 2, where we re-implemented Liu et al. (2025), *A skin disease classification model based on multi scale combined efficient channel attention module* (Sci. Rep. 15:6116). We keep that model as the **baseline**, show four of its limitations with evidence, fix them in an **improved** model, and compare the two on the same data.
 
+The project has two parts:
+
+1. **The lab project (ISIC 2019):** the original and improved full-size PSA-ECA models, trained on a Colab GPU.
+2. **The deep learning lab (DermaMNIST):** six architectures and seven one-factor experiments that train on a laptop CPU, plus app pages to inspect each network and train your own. See [Deep learning lab](#deep-learning-lab-dermamnist).
+
 ## Limitations (evidence from the Assignment-2 run) and fixes
 
 | | Limitation | Evidence | Fix in the improved model |
@@ -32,12 +37,20 @@ Lab_Project/
 │   ├── robustness.py      test-time perturbations (rotation, light, noise, blur, JPEG)
 │   ├── gradcam.py         Grad-CAM + inference helpers
 │   ├── compare.py         comparison table + figures from saved results
-│   └── run.py             runs everything from one command
+│   ├── run.py             runs everything from one command
+│   └── lab/               deep learning lab on DermaMNIST
+│       ├── data.py        DermaMNIST loading and batch augmentation
+│       ├── models.py      softmax regression, MLP, CNN, ResNet-20, compact PSA-ECA
+│       ├── train.py       training loop, schedules, losses, calibration, FGSM
+│       └── introspect.py  layer table, filters, feature maps, Grad-CAM, SmoothGrad, PCA, FGSM
+├── scripts/train_lab.py   trains the lab's model zoo and experiments on a CPU
 ├── notebooks/Lab_Project_Colab.ipynb   runs all experiments on a Colab GPU
-├── app/app.py             Streamlit interface
+├── app/                   Streamlit interface (app.py, ui.py, views/ = one file per page)
 ├── scripts/build_report.py   writes the Word report from results/
 ├── scripts/smoke_test.py     end-to-end code check on CPU with synthetic images
-└── results/               experiment outputs (created by the notebook)
+├── results/               ISIC outputs (created by the notebook)
+├── data/                  dermamnist_64.npz (downloaded, not in git)
+└── results_lab/           DermaMNIST outputs (created by scripts/train_lab.py)
 ```
 
 ## How to run
@@ -57,10 +70,20 @@ streamlit run app/app.py
 ```
 On Windows you can instead double-click `run_app.bat`: it installs any missing libraries the first time and opens the app in your browser.
 
+Deep learning lab pages:
+
+* **Overview**: what is in the app, and where each course concept appears.
+* **Model zoo**: leaderboard, accuracy against balanced accuracy and macro-F1, size against skill, learning curves, per-class recall, our improvement repeated on DermaMNIST, confusion matrix, reliability diagram with temperature scaling, and FGSM robustness.
+* **Experiments**: optimiser, learning rate, schedule, class imbalance, regularisation, batch normalisation and batch size, each changing one setting of the same CNN.
+* **Inside the network**: prediction, Grad-CAM and SmoothGrad saliency, feature maps, first-layer filters, PCA embedding of the test set, an FGSM attack you control, and a layer-by-layer architecture table.
+* **Train a model**: choose the architecture and hyper-parameters and watch the curves update live; download the weights.
+
+ISIC 2019 project page (needs `results/` from the notebook):
+
 * **Analyse an image**: upload a dermoscopy image, or pick a held-out test image. Both models' predictions, class probabilities and Grad-CAM maps are shown side by side.
-* **Original vs improved**: headline metrics, the comparison table, per-class charts, confusion matrices, learning curves and compute cost.
+* **Compare the models**: headline metrics, the comparison table, per-class charts, confusion matrices, learning curves and compute cost.
 * **Robustness**: macro-F1 under each image perturbation.
-* **Method**: limitations, fixes and references.
+* **How it works**: limitations, fixes and references.
 
 ### 3. Report
 ```powershell
@@ -74,7 +97,50 @@ python scripts/smoke_test.py
 ```
 trains every configuration for 1 epoch on synthetic images, then runs the evaluation, robustness test, figures, report and app imports. Its numbers mean nothing; it only checks the code path.
 
+## Deep learning lab (DermaMNIST)
+
+DermaMNIST (MedMNIST v3; Yang et al., *Scientific Data* 2023) holds 10,015 HAM10000 dermatoscope images in seven classes with an official 7,007 / 1,003 / 2,005 split. The lab trains at 32×32 pixels so every model fits a laptop CPU.
+
+```powershell
+# once: download the data (about 100 MB) into data/
+curl.exe -L -o data/dermamnist_64.npz "https://zenodo.org/records/10519652/files/dermamnist_64.npz?download=1"
+python scripts/train_lab.py              # all runs, about 75 minutes on a laptop CPU
+python scripts/train_lab.py --part zoo   # only the six architectures
+python scripts/train_lab.py --quick      # 2 epochs on 600 images, to check the code
+```
+
+The trained lab models are included in `results_lab/`, so the app works straight after cloning; only the images need downloading. Every run keeps the epoch with the best validation score and saves `model.pt`, `history.csv`, `metrics.json` (test metrics with bootstrap intervals, calibration, FGSM curve, latency) and `test_probs.npy` in `results_lab/<run>/`.
+
+### Results (CPU, 32×32 px, test set of 2,005 images)
+
+| Model | Parameters | Accuracy | Balanced accuracy | Macro-F1 | Macro AUC | Training |
+|---|---:|---:|---:|---:|---:|---:|
+| Softmax regression | 21,511 | 0.633 | 0.388 | 0.367 | 0.863 | 0.6 min |
+| Multilayer perceptron | 1,708,039 | 0.739 | 0.437 | 0.469 | 0.915 | 1.7 min |
+| Simple CNN | 390,695 | 0.792 | 0.578 | 0.596 | 0.947 | 6.3 min |
+| ResNet-20 | 272,279 | 0.775 | 0.506 | 0.521 | 0.937 | 10.3 min |
+| PSA-ECA, original recipe | 380,467 | 0.762 | 0.511 | 0.537 | 0.926 | 10.9 min |
+| PSA-ECA, improved recipe | 380,467 | 0.711 | 0.576 | 0.502 | 0.915 | 13.8 min |
+
+Always predicting the majority class (nevus) scores 0.669 accuracy.
+
+One-factor experiments on a small CNN (test macro-F1; the reference is AdamW, lr 0.001, cosine, cross-entropy, flips, dropout 0.2, BN, batch 64):
+
+| Experiment | Variants (test macro-F1) |
+|---|---|
+| Optimiser | SGD 0.509; SGD + momentum 0.560; Adam 0.510; AdamW 0.504 |
+| Learning rate | 0.0001 0.350; 0.001 0.504; 0.01 0.534; 0.1 0.421 |
+| LR schedule | Constant 0.545; Step decay 0.522; Cosine 0.504 |
+| Class imbalance | Cross-entropy 0.504; Weighted cross-entropy 0.500; Class-balanced focal loss 0.543; Balanced sampling 0.526 |
+| Regularisation | None 0.571; Dropout 0.504; Augmentation 0.516; All three 0.480 |
+| Batch normalisation | With BN 0.504; Without BN 0.426 |
+| Batch size | 16 0.538; 64 0.504; 256 0.502 |
+
+One seed per setting, so differences of a point or two can be noise.
+
 ## Data
+DermaMNIST: Yang J. et al., MedMNIST v2, *Scientific Data* 10, 41 (2023), from HAM10000 (Tschandl et al., *Scientific Data* 5, 180161, 2018), CC BY 4.0.
+
 ISIC 2019 Challenge training data, © International Skin Imaging Collaboration (https://challenge.isic-archive.com/landing/2019/), via the Kaggle mirror `alifshahariar/isic-2019-dataset-full`. The images are not included in this project.
 
 *Research and teaching prototype. Not a medical device.*

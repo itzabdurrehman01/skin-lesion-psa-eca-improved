@@ -7,3 +7,7 @@ work/
 *.zip
 Lab_Project_Report.docx
 .ipynb_checkpoints/
+results_lab/*.log
+!results_lab/**/model.pt
+!results_lab/**/test_probs.npy
+data/

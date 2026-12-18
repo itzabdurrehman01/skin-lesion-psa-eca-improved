@@ -28,9 +28,12 @@ if errorlevel 1 (
     )
 )
 
-if not exist "results\improved\best_model.pt" (
-    echo Note: no trained models found in "%cd%\results".
-    echo The app will open and explain how to add them. You can also type another results folder in its sidebar.
+if not exist "data\dermamnist_64.npz" (
+    echo Note: the DermaMNIST images are missing from "%cd%\data". The lab pages explain how to download them.
+    echo.
+)
+if not exist "results_lab\cnn\model.pt" (
+    echo Note: the lab models are not trained yet. Run  python scripts\train_lab.py  or train one on the "Train a model" page.
     echo.
 )
 
