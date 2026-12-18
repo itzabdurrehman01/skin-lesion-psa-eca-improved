@@ -22,6 +22,8 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from skinlesion.config import CLASSES, PAPER_RESULTS  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts"))
+import report_lab  # noqa: E402
 
 MEMBERS = [
     ("Muhammad Abdur Rehman", "Implemented the improved model and training code (class-balanced focal loss, ImageNet transfer learning, "
@@ -68,7 +70,7 @@ def pp(a, b):
     return f"{(a - b) * 100:+.1f} pp"
 
 
-def main(rd: Path, out: Path):
+def isic_part(doc, rd: Path, lab: Path | None):
     s = json.load(open(rd / "summary.json"))
     runs = s["runs"]
     if "baseline" not in runs or "improved" not in runs:
@@ -83,17 +85,6 @@ def main(rd: Path, out: Path):
     import pandas as pd
     hist = {n: pd.read_csv(rd / n / "history.csv") for n in runs if (rd / n / "history.csv").exists()}
 
-    doc = Document()
-    st = doc.styles["Normal"]; st.font.name = "Calibri"; st.font.size = Pt(10.5)
-    for sec in doc.sections:
-        sec.left_margin = sec.right_margin = Cm(2.2); sec.top_margin = sec.bottom_margin = Cm(2)
-
-    h = doc.add_heading("Deep Learning Lab Project: Improving a Multi-Scale PSA-ECA Network for Skin Lesion Classification", 0)
-    h.runs[0].font.size = Pt(18)
-    p = doc.add_paragraph("CS-444 Deep Learning, Fall 2026 · Air University Islamabad · " + ", ".join(m for m, _ in MEMBERS))
-    p.runs[0].font.color.rgb = RGBColor(0x55, 0x55, 0x55)
-    doc.add_paragraph(f"Generated {date.today():%d %B %Y} from results/summary.json.").runs[0].font.size = Pt(8)
-
     # ---------------------------------------------------------------- summary
     doc.add_heading("Summary", 1)
     better = it["macro_f1"] > bt["macro_f1"]
@@ -107,7 +98,8 @@ def main(rd: Path, out: Path):
         f"and balanced accuracy from {bt['balanced_accuracy']:.3f} to {it['balanced_accuracy']:.3f}. "
         f"Classes never detected: {', '.join(bt['classes_with_zero_recall']) or 'none'} (original) vs "
         f"{', '.join(it['classes_with_zero_recall']) or 'none'} (improved)."
-        + ("" if better else " The improvement did not raise macro-F1 in this run; see the discussion."))
+        + ("" if better else " The improvement did not raise macro-F1 in this run; see the discussion.")
+        + (" " + report_lab.summary_sentence(lab) if lab else ""))
 
     # ---------------------------------------------------------------- activity 1
     doc.add_heading("1. Analysis of the reproduced model", 1)
@@ -269,30 +261,69 @@ def main(rd: Path, out: Path):
     doc.add_heading("Remaining limitations and future work", 2)
     for t in ["Training budget is still 10 epochs and ≤3,000 images per class; training on all data for more epochs is the obvious next step.",
               "Image-level split: ISIC 2019 contains several images of the same lesion, so a lesion-level split would give a stricter estimate.",
-              "Probabilities are not calibrated; temperature scaling and a tuned malignant-decision threshold would make the outputs more usable.",
+              "The ISIC probabilities are not calibrated; the DermaMNIST lab shows temperature scaling is a one-parameter fix, and a tuned malignant-decision threshold would make the outputs more usable.",
               "Grad-CAM at 7×7 resolution is coarse; higher-resolution methods (e.g. Grad-CAM++ on stage 3) or lesion segmentation masks could be used to check whether attention lies on the lesion.",
               "No external test set (e.g. HAM10000 from other clinics or PH2) was used to measure domain shift."]:
         doc.add_paragraph(t, style="List Bullet")
 
+
+
+def main(rd: Path, out: Path, lab: Path = ROOT / "results_lab"):
+    has_isic = (rd / "summary.json").exists()
+    has_lab = report_lab.available(lab)
+    if not has_isic and not has_lab:
+        raise SystemExit("No results: run the Colab notebook (results/summary.json) or scripts/train_lab.py (results_lab/).")
+    srcs = (["results/summary.json"] if has_isic else []) + (["results_lab/"] if has_lab else [])
+    doc = Document()
+    st = doc.styles["Normal"]; st.font.name = "Calibri"; st.font.size = Pt(10.5)
+    for sec in doc.sections:
+        sec.left_margin = sec.right_margin = Cm(2.2); sec.top_margin = sec.bottom_margin = Cm(2)
+
+    h = doc.add_heading("Deep Learning Lab Project: Improving a Multi-Scale PSA-ECA Network for Skin Lesion Classification", 0)
+    h.runs[0].font.size = Pt(18)
+    p = doc.add_paragraph("CS-444 Deep Learning, Fall 2026 · Air University Islamabad · " + ", ".join(m for m, _ in MEMBERS))
+    p.runs[0].font.color.rgb = RGBColor(0x55, 0x55, 0x55)
+    doc.add_paragraph(f"Generated {date.today():%d %B %Y} from " + " and ".join(srcs) + ".").runs[0].font.size = Pt(8)
+
+    num = 1
+    if has_isic:
+        isic_part(doc, rd, lab if has_lab else None)
+        num = 6
+    else:
+        doc.add_heading("Summary", 1)
+        doc.add_paragraph(report_lab.summary_sentence(lab, also=False))
+        p = doc.add_paragraph()
+        r = p.add_run("ISIC 2019 results pending. ")
+        r.bold = True
+        p.add_run("The sections on the full-size original and improved PSA-ECA models (analysis of the reproduced model, limitations, "
+                  "implementation, comparative experiments and discussion) are generated from results/summary.json, which the Colab notebook "
+                  "notebooks/Lab_Project_Colab.ipynb produces. Run it, unzip lab_project_results.zip into the project folder, and run "
+                  "python scripts/build_report.py again to get the complete report.")
+    if has_lab:
+        report_lab.section(doc, lab, num, table, fig)
+        num += 1
+
     # ---------------------------------------------------------------- deliverables
-    doc.add_heading("6. Deliverables", 1)
+    doc.add_heading(f"{num}. Deliverables", 1)
     for t in ["Original paper: Liu H. et al., Sci. Rep. 15, 6116 (2025), https://doi.org/10.1038/s41598-025-90418-0 (no official code released).",
               "Assignment-2 implementation: https://github.com/itzabdurrehman01/skin-lesion-psa-eca-reproduction",
               "Lab project repository: https://github.com/itzabdurrehman01/skin-lesion-psa-eca-improved",
-              "Lab project code: skinlesion/ (package), notebooks/Lab_Project_Colab.ipynb (executed experiments), app/app.py (interface).",
-              "Outputs: results/<model>/best_model.pt, history.csv, results.json, test_confusion_matrix.csv; results/comparison.csv, robustness.json, figures/."]:
+              "Lab project code: skinlesion/ (package), notebooks/Lab_Project_Colab.ipynb (ISIC experiments), scripts/train_lab.py (DermaMNIST lab), app/ (interface).",
+              "Outputs: results/<model>/best_model.pt, history.csv, results.json, test_confusion_matrix.csv; results/comparison.csv, robustness.json, figures/.",
+              "Lab outputs: results_lab/<run>/model.pt, history.csv, metrics.json, test_probs.npy; results_lab/figures/."]:
         doc.add_paragraph(t, style="List Bullet")
     doc.add_heading("Contribution statement", 2)
     table(doc, [["Member", "Contribution"]] + [list(m) for m in MEMBERS], widths=[4.5, 12])
     doc.add_heading("References", 2)
-    for r in ["Liu H., Dou Y., Wang K., et al. A skin disease classification model based on multi scale combined efficient channel attention module. Sci. Rep. 15, 6116 (2025).",
+    for r in (["Liu H., Dou Y., Wang K., et al. A skin disease classification model based on multi scale combined efficient channel attention module. Sci. Rep. 15, 6116 (2025).",
               "Lin T.-Y., Goyal P., Girshick R., He K., Dollár P. Focal loss for dense object detection. ICCV (2017).",
               "Cui Y., Jia M., Lin T.-Y., Song Y., Belongie S. Class-balanced loss based on effective number of samples. CVPR (2019).",
               "Selvaraju R. R., et al. Grad-CAM: visual explanations from deep networks via gradient-based localization. ICCV (2017).",
               "Wang Q., et al. ECA-Net: efficient channel attention for deep convolutional neural networks. CVPR (2020).",
               "He K., Zhang X., Ren S., Sun J. Deep residual learning for image recognition. CVPR (2016).",
               "Loshchilov I., Hutter F. Decoupled weight decay regularization. ICLR (2019).",
-              "ISIC 2019 Challenge data: Tschandl P. et al. (2018) HAM10000; Codella N. et al. (2018); Combalia M. et al. (2019) BCN20000. https://challenge.isic-archive.com/landing/2019/"]:
+              "ISIC 2019 Challenge data: Tschandl P. et al. (2018) HAM10000; Codella N. et al. (2018); Combalia M. et al. (2019) BCN20000. https://challenge.isic-archive.com/landing/2019/"]
+              + (report_lab.REFERENCES if has_lab else [])):
         doc.add_paragraph(r, style="List Number")
     doc.save(out)
     print("Report written to", out)
