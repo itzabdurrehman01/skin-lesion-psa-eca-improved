@@ -177,7 +177,7 @@
   "sensitivity": 0.9081632653061225,
   "specificity": 0.7402355858648481
  },
- "test_unfamiliar_rate": 0.006982543640897756,
+ "test_unfamiliar_rate": 0.017456359102244388,
  "members_test": {
   "main_ce": {
    "accuracy": 0.7880299251870324,

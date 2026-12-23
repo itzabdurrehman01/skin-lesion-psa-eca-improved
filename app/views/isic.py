@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 from skinlesion.config import CLASS_NAMES, CLASSES, MALIGNANT, PAPER_RESULTS  # noqa: E402
 from skinlesion.gradcam import explain, load_checkpoint, overlay  # noqa: E402
 from skinlesion.lab.diagnose import BadImage, open_image  # noqa: E402
+from lab_common import passes_gate  # noqa: E402
 from nav import view_of  # noqa: E402
 from ui import (COLOR, EOSIN, FONT_DISPLAY, GRAPHITE, HEMA, INK, LABEL, ORDER, PLOT_CFG, REPO_URL, RULE, SCOPE, SLIDE,  # noqa: E402
                 dumbbells, html, lens, plot_style, tick_ring)
@@ -125,7 +126,7 @@ if view == "image":
 <p>Upload an image or pick a test image, and each model's reading appears here.</p></div>""")
             elif not chosen:
                 html("<p class='fine'>Select at least one model.</p>")
-            else:
+            elif truth or passes_gate(img, f"gate_isic_{getattr(up, 'file_id', '')}"):
                 outs = {}
                 for n in chosen:
                     m, cfg, ck = get_model(str(models[n]), models[n].stat().st_mtime)

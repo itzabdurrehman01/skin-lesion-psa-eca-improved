@@ -11,7 +11,7 @@ import torch.nn.functional as F
 from PIL import Image
 
 from lab_common import (CLASS_NAMES, CLASSES, MALIGNANT, ZOO_COLOR, data_ready, dataset, display_images, get_model, label_of,
-                        missing_data_note, missing_runs_note, zoo_runs)
+                        missing_data_note, missing_runs_note, passes_gate, zoo_runs)
 from skinlesion.lab import introspect as I
 from nav import view_of
 from skinlesion.lab.diagnose import BadImage, frame, open_image
@@ -80,9 +80,13 @@ with c3:
 up = st.file_uploader("Or upload your own image (it is shrunk to the model's input size)", type=["jpg", "jpeg", "png", "webp", "bmp"])
 if up is not None:
     try:
-        im = frame(open_image(up.getvalue()))
+        whole = open_image(up.getvalue())
+        im = frame(whole)
     except BadImage as e:
         callout(str(e), "stop")
+        st.stop()
+    if not passes_gate(whole, f"gate_inside_{up.file_id}"):
+        st.image(whole, width=260)
         st.stop()
     a64, truth = np.array(im.resize((64, 64), Image.BICUBIC)), None
 else:

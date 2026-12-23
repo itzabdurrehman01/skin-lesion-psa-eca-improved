@@ -1,7 +1,8 @@
 """Fit the parts of the image analyser that are not network weights, then report its scores on the untouched test set.
 
     python scripts/train_lab.py --part main     # first: the two 64 px networks
-    python scripts/build_analyser.py            # then this (about 5 minutes)
+    python scripts/train_gate.py                # and the "is this a skin lesion?" check
+    python scripts/build_analyser.py            # then this (about 7 minutes)
 
 Chosen on the validation set: each network's temperature, the mixing weight (macro-F1), the malignancy alert level
 (highest level that still catches 90 % of malignant validation images) and the limit for "unfamiliar" images (99.5th percentile).
@@ -18,7 +19,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from skinlesion.lab.data import CLASSES, load  # noqa: E402
+from PIL import Image  # noqa: E402
+from skinlesion.lab import gate as G  # noqa: E402
+from skinlesion.lab.data import CLASSES, load, load_display  # noqa: E402
 from skinlesion.lab.diagnose import MALIGNANT, MEMBERS, combine, tta_logits_embed  # noqa: E402
 from skinlesion.lab.train import ece, fit_temperature, load_run  # noqa: E402
 from skinlesion.metrics import compute_metrics, macro_f1  # noqa: E402
@@ -73,11 +76,16 @@ def main():
     dist = {k: np.sqrt(np.einsum("ij,jk,ik->i", v - mu, prec, v - mu)) for k, v in Z.items()}
     limit = float(np.percentile(dist["val"], 99.5))
 
+    odd = dist["test"] > limit
+    if G.available(lab):          # both checks together, as the app uses them
+        gate = G.Gate(lab)
+        odd |= np.array([not gate.is_lesion(Image.fromarray(im)) for im in load_display(split="test")[0][:len(odd)]])
+
     test = compute_metrics(ys["test"], pt, CLASSES, bootstrap=500)
     meta = {"members": list(MEMBERS), "temperatures": temps, "weights": weights, "alert_level": level, "distance_limit": limit,
             "val_macro_f1": float(max(f1s)), "test": test, "test_ece": ece(pt, ys["test"])[0],
             "alert_val": alert_stats(pv, ys["val"], level), "alert_test": alert_stats(pt, ys["test"], level),
-            "test_unfamiliar_rate": float((dist["test"] > limit).mean()),
+            "test_unfamiliar_rate": float(odd.mean()),
             "members_test": {n: compute_metrics(ys["test"], combine([lo], [t], [1.0]).numpy(), CLASSES)
                              for n, lo, t in zip(MEMBERS, logits["test"], temps)}}
     out = lab / "analyser"

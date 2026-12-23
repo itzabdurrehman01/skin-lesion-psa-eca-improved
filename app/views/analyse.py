@@ -40,7 +40,7 @@ def analyser(key: float):
     return D.Analyser(LAB_DIR)
 
 
-KEY = (LAB_DIR / "analyser" / "analyser.json").stat().st_mtime
+KEY = max(p.stat().st_mtime for d in ("analyser", "gate") for p in (LAB_DIR / d).glob("*.json"))
 tool = analyser(KEY)
 
 
@@ -156,12 +156,14 @@ lens = (f'<div><div class="lens" tabindex="0" role="img" aria-label="{escape(nam
 level, color = tool.meta["alert_level"], EOSIN if r.code in D.MALIGNANT else BENIGN
 
 if r.unfamiliar:
-    html(f"""<div class="exam">{lens}<div><div class="dx">This does not look like a dermatoscope photo</div>
-<p class="about">It is very different from the 7,007 images the networks learned from, so any diagnosis would be a guess and none is given.
-Use a sharp close-up in which the lesion fills most of the picture.</p></div></div>""")
-    st.caption(f"Difference score {r.distance:.0f}; images above {tool.meta['distance_limit']:.0f} are treated as unfamiliar. "
-               f"This wrongly turns away about {tool.meta['test_unfamiliar_rate']:.1%} of real test images.")
-    if not st.toggle("Show the guess anyway"):
+    html(f"""<div class="exam">{lens}<div><div class="dx">This does not look like a photo of a skin lesion</div>
+<p class="about">No diagnosis is given. The networks only know skin lesions and would name one in any picture, even a poster, often with very
+high confidence. Use a sharp close-up in which the lesion fills most of the picture.</p></div></div>""")
+    st.caption(f"Two checks look at every photo. Skin lesion check: {r.skin:.0%} sure it is a lesion"
+               + (f" (needs {tool.gate.meta['threshold']:.0%})" if tool.gate else "")
+               + f". Difference from the training images: {r.distance:.0f} (limit {tool.meta['distance_limit']:.0f}). "
+               f"Together they wrongly turn away about {tool.meta['test_unfamiliar_rate']:.1%} of real test images.")
+    if not st.checkbox("It is a close-up of a skin lesion. Read it anyway", key=f"anyway_{name}"):
         st.stop()
 
 order = np.argsort(r.probs)[::-1]

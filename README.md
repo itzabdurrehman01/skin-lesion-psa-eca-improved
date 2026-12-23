@@ -58,8 +58,10 @@ Lab_Project/
 │       ├── data.py        DermaMNIST loading and batch augmentation
 │       ├── models.py      softmax regression, MLP, CNN, ResNet-20, compact PSA-ECA
 │       ├── train.py       training loop, schedules, losses, calibration, FGSM
+│       ├── gate.py        "is this a skin lesion at all?": turns away posters, documents and ordinary photos
 │       ├── diagnose.py    reads one uploaded photo: decoding, ensemble, alert level, "not a lesion" check, similar images
 │       └── introspect.py  layer table, filters, feature maps, Grad-CAM, SmoothGrad, PCA, FGSM
+├── scripts/train_gate.py      trains the skin-lesion check
 ├── scripts/build_analyser.py  fits the analyser on the validation set and tests it
 ├── scripts/test_uploads.py    checks uploads: broken files, formats, real lesions, non-skin pictures
 ├── scripts/train_lab.py   trains the lab's model zoo and experiments on a CPU
@@ -92,11 +94,13 @@ On Windows you can instead double-click `run_app.bat`: it installs any missing l
 Deep learning lab pages:
 
 * **Overview**: headline results, and links from each course concept to the page that shows it.
-* **Analyse an image**: upload one or more photos (JPG, PNG, WebP, BMP). Two 64×64 px networks read each from eight orientations and give the diagnosis, confidence, a malignancy alert, Grad-CAM and saliency under a lens, the most similar training images and a downloadable reading. Images that do not look like dermatoscope photos are turned away.
+* **Analyse an image**: upload one or more photos (JPG, PNG, WebP, BMP). Two 64×64 px networks read each from eight orientations and give the diagnosis, confidence, a malignancy alert, Grad-CAM and saliency under a lens, the most similar training images and a downloadable reading.
 * **Model zoo**: leaderboard, accuracy against balanced accuracy and macro-F1, size against skill, learning curves, per-class recall, our improvement repeated on DermaMNIST, confusion matrix, reliability diagram with temperature scaling, and FGSM robustness.
 * **Experiments**: optimiser, learning rate, schedule, class imbalance, regularisation, batch normalisation and batch size, each changing one setting of the same CNN.
 * **Inside the network**: prediction, Grad-CAM and SmoothGrad saliency, feature maps, first-layer filters, PCA embedding of the test set, an FGSM attack you control, and a layer-by-layer architecture table.
 * **Train a model**: choose the architecture and hyper-parameters and watch the curves update live; download the weights.
+
+Every upload on every page first passes a separate small network that was trained to tell skin lesions from everything else. A classifier's probabilities always add up to 100%, so without this check a poster was called "melanoma, 100%". On test pictures it never trained on, it turned away 57 of 59 on its own, including all 24 posters; on *Analyse an image* a second check (distance from the training images) raises that to 58. The two checks together also wrongly turn away 1.7% of real test lesions. Known miss: a skin-pink abstract wallpaper (Windows `img34`), for which `test_uploads.py` still reports one problem.
 
 ISIC 2019 project page (needs `results/` from the notebook):
 
@@ -126,6 +130,7 @@ DermaMNIST (MedMNIST v3; Yang et al., *Scientific Data* 2023) holds 10,015 HAM10
 curl.exe -L -o data/dermamnist_64.npz "https://zenodo.org/records/10519652/files/dermamnist_64.npz?download=1"
 python scripts/train_lab.py              # all runs, about 2.5 hours on a laptop CPU
 python scripts/train_lab.py --part main  # only the two networks behind "Analyse an image", then:
+python scripts/train_gate.py             # the skin-lesion check, about 10 minutes
 python scripts/build_analyser.py         # alert level, calibration, similar images
 python scripts/test_uploads.py           # upload checks
 python scripts/train_lab.py --part zoo   # only the six architectures

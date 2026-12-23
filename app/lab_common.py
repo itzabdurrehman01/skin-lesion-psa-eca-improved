@@ -13,10 +13,11 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from skinlesion.lab import gate as G  # noqa: E402
 from skinlesion.lab.data import CLASS_NAMES, CLASSES, DEFAULT_PATH, URL, load, load_display  # noqa: E402
 from skinlesion.lab.models import ARCH_LABEL  # noqa: E402
 from skinlesion.lab.train import load_run  # noqa: E402
-from ui import BENIGN, EOSIN, GRAPHITE, HEMA, OCHRE, html  # noqa: E402
+from ui import BENIGN, EOSIN, GRAPHITE, HEMA, OCHRE, callout, html  # noqa: E402
 
 LAB_DIR = Path(os.environ.get("SKIN_LAB_RESULTS") or ROOT / "results_lab")
 ZOO_ORDER = ["softmax", "mlp", "cnn", "resnet20", "psa_eca_baseline", "psa_eca_improved"]
@@ -24,6 +25,21 @@ ZOO_COLOR = {"softmax": "#C3BCD2", "mlp": GRAPHITE, "cnn": BENIGN, "resnet20": O
              "psa_eca_baseline": EOSIN, "psa_eca_improved": HEMA}
 VARIANT_COLORS = [HEMA, EOSIN, BENIGN, OCHRE, GRAPHITE]
 MALIGNANT = {"AK", "BCC", "MEL"}
+
+
+@st.cache_resource(show_spinner=False)
+def _gate(path: str, key: float):
+    return G.Gate(Path(path))
+
+
+def passes_gate(im, key: str) -> bool:
+    """Stops posters, documents and ordinary photos before a network names a lesion in them. Shows the reason and a way to overrule it."""
+    if not G.available(LAB_DIR) or _gate(str(LAB_DIR), (LAB_DIR / "gate" / "model.pt").stat().st_mtime).is_lesion(im):
+        return True
+    callout("<b>This does not look like a photo of a skin lesion, so no diagnosis is given.</b> The networks only know skin lesions and "
+            "would name one in any picture, even a poster, often with very high confidence. Use a sharp close-up in which the lesion "
+            "fills most of the picture.", "stop")
+    return st.checkbox("It is a close-up of a skin lesion. Read it anyway", key=key)
 
 
 def mtime_key(d: Path) -> float:

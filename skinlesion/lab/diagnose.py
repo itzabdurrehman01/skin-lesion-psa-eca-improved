@@ -1,4 +1,4 @@
-"""Analyse one uploaded photo: two calibrated CNNs averaged over 8 orientations, an "is this a dermatoscope image?" check,
+"""Analyse one uploaded photo: two calibrated CNNs averaged over 8 orientations, an "is this a skin lesion?" check (gate.py),
 a malignancy alert level and the most similar training images.
 
 scripts/build_analyser.py fits everything that is not a network weight on the training/validation sets and writes
@@ -17,6 +17,7 @@ import torch.nn.functional as F
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .data import CLASSES
+from . import gate as G
 from .introspect import gradcam, saliency
 from .train import load_run
 
@@ -109,6 +110,7 @@ class Result:
     alert: bool
     distance: float
     unfamiliar: bool
+    skin: float
     agreement: float
     view: Image.Image
     cam: np.ndarray
@@ -131,6 +133,7 @@ class Analyser:
         ref = np.load(d / "reference.npz")
         self.mu, self.prec = ref["mu"], ref["prec"]
         self.ref_z, self.ref_y = ref["z"].astype(np.float32), ref["y"]
+        self.gate = G.Gate(lab) if G.available(lab) else None
         self.members = {}
         for n in self.meta["members"]:
             m, spec, ck = load_run(Path(lab) / n)
@@ -169,7 +172,9 @@ class Analyser:
         sim = self.ref_z @ q
         top = np.argsort(sim)[::-1][:k]
         mal = float(sum(p[CLASSES.index(c)] for c in MALIGNANT))
-        return Result(p, single, pred, mal, mal >= meta["alert_level"], dist, dist > meta["distance_limit"],
+        skin = self.gate.score(im) if self.gate else 1.0
+        odd = dist > meta["distance_limit"] or (self.gate is not None and skin < self.gate.meta["threshold"])
+        return Result(p, single, pred, mal, mal >= meta["alert_level"], dist, odd, skin,
                       float((views.argmax(1) == pred).mean()), view, cam / max(cam.max(), 1e-8), sal / max(sal.max(), 1e-8),
                       [(int(i), CLASSES[int(self.ref_y[i])], float(sim[i])) for i in top])
 

@@ -1,0 +1,8 @@
+{
+ "threshold": 0.478142112493515,
+ "val_lesions_accepted": 0.9940179461615155,
+ "val_others_refused": 0.988,
+ "test_lesions_accepted": 0.9865336658354115,
+ "test_others_refused": 0.995,
+ "minutes": 7.663760101795196
+}

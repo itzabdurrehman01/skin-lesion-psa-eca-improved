@@ -5,7 +5,8 @@
 1. Broken, tiny and mislabelled files must be refused with a clear message, never crash.
 2. The same lesion saved as PNG, JPEG, WebP, BMP, transparent, rotated by EXIF... must give (nearly) the same reading.
 3. Unseen test images saved as 600x450 JPEGs: accuracy and alert rate must be in line with the full test set.
-4. Pictures that are not skin must be reported as unfamiliar.
+4. Pictures that are not skin (posters, documents, screens, photos) must be turned away. None of them was used to train the gate.
+5. Lesions photographed with other dermatoscopes (ISIC 2019) must not be turned away by the gate.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -56,11 +57,42 @@ def not_skin():
     hopper = Path(matplotlib.get_data_path()) / "sample_data" / "grace_hopper.jpg"
     if hopper.exists():
         out["portrait photo"] = Image.open(hopper).convert("RGB")
-    for p in sorted(Path("C:/Windows/Web").rglob("*.jpg"))[:6]:
+    # the gate trains on the other wallpaper folders
+    for p in [q for d in ("Wallpaper/ThemeC", "Wallpaper/ThemeD", "Wallpaper/Spotlight", "Screen") for q in sorted((Path("C:/Windows/Web") / d).glob("*.jpg"))]:
         try:
             out[f"wallpaper {p.stem}"] = Image.open(p).convert("RGB").resize((800, 500))
         except OSError:
             pass
+    return out
+
+
+def posters(lesion):
+    """Posters drawn by code that shares nothing with scripts/train_gate.py."""
+    def font(size):
+        try:
+            return ImageFont.truetype("segoeui.ttf", size)
+        except OSError:
+            return ImageFont.load_default(size)
+
+    def draw(bg, ink, accent, title, w=900, h=1270, disc=False, photo=None):
+        im = Image.new("RGB", (w, h), bg)
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 0, w, 190], fill=accent)
+        d.text((50, 50), title, font=font(76), fill=bg)
+        (d.ellipse if disc else d.rectangle)([w * 0.2, h * 0.24, w * 0.8, h * 0.62], fill=accent)
+        if photo is not None:
+            im.paste(photo.resize((int(w * 0.5), int(h * 0.3))), (int(w * 0.25), int(h * 0.28)))
+        for i in range(8):
+            d.text((60, h * 0.67 + i * h * 0.033), "Join us this Friday at the main hall, entry free for everyone", font=font(30), fill=ink)
+        return im
+    sets = {"cream": ("#F5E6D3", "#402010", "#B5473A"), "pink": ("#F2C6C0", "#5A1F1F", "#8B3A3A"), "black": ("#101010", "#FFFFFF", "#E0B020"),
+            "white and blue": ("#FFFFFF", "#102040", "#1E60C8"), "skin tones": ("#E8B89A", "#3A1C10", "#7A4030"), "green": ("#0F5132", "#FFFFFF", "#F4D35E")}
+    out = {}
+    for n, (bg, ink, acc) in sets.items():
+        out[f"poster, {n}"] = draw(bg, ink, acc, "SCIENCE DAY")
+        out[f"poster with disc, {n}"] = draw(bg, ink, acc, "ART NIGHT", disc=True)
+        out[f"landscape poster, {n}"] = draw(bg, ink, acc, "SUMMER FEST", 1400, 950, disc=True)
+        out[f"skin cancer poster with a lesion photo, {n}"] = draw(bg, ink, acc, "SKIN CANCER", photo=lesion)
     return out
 
 
@@ -125,9 +157,23 @@ def main():
     check(unfam / tot < 0.06, f"{unfam} of {tot} real lesions wrongly called unfamiliar")
 
     print("4. pictures that are not skin")
-    for name, v in not_skin().items():
+    others = not_skin() | posters(Image.fromarray(imgs[3]))
+    for p in sorted((ROOT / "results" / "figures").glob("*.png")) + sorted((ROOT / "results_lab" / "figures").glob("*.png")):
+        others[f"figure {p.stem}"] = Image.open(p).convert("RGB")
+    by_gate = 0
+    for name, v in others.items():
         r = tool.analyse(open_image(save(v)))
-        check(r.unfamiliar, f"{name}: difference {r.distance:.1f} (limit {tool.meta['distance_limit']:.1f})")
+        by_gate += r.skin < tool.gate.meta["threshold"]
+        check(r.unfamiliar, f"{name}: {r.skin:.0%} lesion, difference {r.distance:.0f}" + ("" if r.unfamiliar else f"  -> read as {r.code} {r.confidence:.0%}"))
+    check(by_gate >= 0.95 * len(others), f"the gate alone turns away {by_gate} of {len(others)} (it is the only check on the ISIC and Inside pages)")
+
+    print("5. ISIC 2019 lesions from other dermatoscopes")
+    gallery = ROOT / "results" / "figures" / "gradcam_gallery.png"
+    if gallery.exists():
+        g = Image.open(gallery).convert("RGB")
+        for i, c in enumerate(("MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC")):
+            v = tool.gate.score(g.crop((34, 46 + i * 400, 389, 400 + i * 400)))
+            check(v >= tool.gate.meta["threshold"], f"{c}: {v:.0%} lesion")
 
     print(f"\n{len(fails)} problem(s)" if fails else "\nAll upload checks passed")
     sys.exit(bool(fails))
