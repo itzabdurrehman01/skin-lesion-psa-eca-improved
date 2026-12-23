@@ -128,6 +128,7 @@ header[data-testid="stHeader"] { background: transparent; }
 .lens svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @keyframes reveal { from { clip-path: circle(0% at 50% 50%); } }
 .dx { font-family: 'Young Serif', Georgia, serif; font-size: 1.75rem; line-height: 1.15; margin: 0 0 6px; }
+[data-testid="stSkillsNudgeAnchor"] { display: none; }
 .dx small {white-space:nowrap;display:inline-block; font-family: 'Schibsted Grotesk', sans-serif; font-size: .95rem; color: var(--muted); margin-left: 6px; }
 .conf { font-size: .98rem; margin-bottom: 4px; }
 .verdict { font-weight: 600; }

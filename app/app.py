@@ -23,9 +23,10 @@ inject_css()
 page = nav.build()
 nav.sidebar(page)
 here = nav.current(page)
-if "torch" not in sys.modules:        # only the first visit after a start waits for this
-    with st.spinner("Starting PyTorch. This happens once and can take up to half a minute."):
-        import torch  # noqa: F401
+if "skinlesion.lab.diagnose" not in sys.modules:        # only the first visit after a start waits for these
+    with st.spinner("Starting the app. This happens once and can take up to half a minute."):
+        import pandas, plotly.graph_objects, torch, torchvision  # noqa: E401, F401
+        import skinlesion.gradcam, skinlesion.lab.diagnose  # noqa: E401, F401
 with st.container(key=f"page_{here}_{nav.view_of(here)}"):   # a new key per view, so the entrance plays once for each
     nav.subnav(here)
     page.run()
