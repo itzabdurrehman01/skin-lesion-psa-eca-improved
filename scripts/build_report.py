@@ -52,6 +52,8 @@ def table(doc, rows, header=True, widths=None, size=8.5):
                 run.bold = True; shade(c, "DCE6F2")
             if widths:
                 c.width = Cm(widths[j])
+            if len(rows) <= 16 and i < len(rows) - 1:  # short tables stay on one page
+                c.paragraphs[0].paragraph_format.keep_with_next = True
     doc.add_paragraph()
     return t
 
@@ -60,6 +62,7 @@ def fig(doc, path, caption, width=16):
     if Path(path).exists():
         doc.add_picture(str(path), width=Cm(width))
         doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        doc.paragraphs[-1].paragraph_format.keep_with_next = True
         p = doc.add_paragraph(caption); p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.runs[0].italic = True; p.runs[0].font.size = Pt(9)
     else:
@@ -68,6 +71,26 @@ def fig(doc, path, caption, width=16):
 
 def pp(a, b):
     return f"{(a - b) * 100:+.1f} pp"
+
+
+def rob_detail(rob, perts):
+    """Which perturbations each model handles better, and whether the ablation points to the pretraining."""
+    b, i, a = rob["baseline"], rob["improved"], rob.get("improved_no_pretrain")
+    worse = [p for p in perts if i[p]["macro_f1"] < b[p]["macro_f1"]]
+    better_drop = [p for p in perts if i[p]["macro_f1_drop"] < b[p]["macro_f1_drop"] - 0.01]
+    t = f" In absolute macro-F1 the improved model is ahead on {len(perts) - len(worse)} of {len(perts)} perturbations."
+    if better_drop:
+        t += " It loses clearly less than the original on " + ", ".join(
+            f"{p} ({i[p]['macro_f1_drop']:+.3f} vs {b[p]['macro_f1_drop']:+.3f})" for p in better_drop) + "."
+    if worse:
+        t += " It is behind on " + ", ".join(f"{p} ({i[p]['macro_f1']:.3f} vs {b[p]['macro_f1']:.3f})" for p in worse) + "."
+        if a:
+            fine = [p for p in worse if a[p]["macro_f1_drop"] < i[p]["macro_f1_drop"] - 0.05]
+            if fine:
+                t += (" The ablation without ImageNet weights keeps its score there (" + ", ".join(f"{p} {a[p]['macro_f1']:.3f}" for p in fine) +
+                      "), so the weakness is linked to the transferred weights, not to the new loss or augmentation. The training augmentation "
+                      "contained no noise or blur; adding both is the direct remedy to test.")
+    return t
 
 
 def isic_part(doc, rd: Path, lab: Path | None):
@@ -218,20 +241,23 @@ def isic_part(doc, rd: Path, lab: Path | None):
         table(doc, [["Perturbation"] + [f"{n} macro-F1 (drop)" for n in names]] +
               [[p] + [f"{rob[n][p]['macro_f1']:.3f} ({rob[n][p]['macro_f1_drop']:+.3f})" for n in names] for p in perts])
         fig(doc, figs / "robustness.png", "Figure 5. Macro-F1 under perturbations of the test images.", 14)
-    fig(doc, figs / "gradcam_gallery.png", "Figure 6. Grad-CAM, one test image per class (left: network input).", 13)
+    fig(doc, figs / "gradcam_gallery.png", "Figure 6. Grad-CAM, one test image per class (left: network input).", 11.5)
 
     # ---------------------------------------------------------------- activity 6
     doc.add_heading("5. Discussion", 1)
     minority = ["AK", "DF", "VASC", "SCC"]
     mr_b = sum(bt["per_class"][c]["recall"] for c in minority) / 4
     mr_i = sum(it["per_class"][c]["recall"] for c in minority) / 4
+    lost = [c for c in ("NV", "MEL", "BCC", "BKL") if it["per_class"][c]["recall"] < bt["per_class"][c]["recall"]]
+    weak = min(CLASSES, key=lambda c: it["per_class"][c]["recall"])
     doc.add_paragraph(
         f"L1 class imbalance: mean recall on the four minority classes changed from {mr_b:.3f} to {mr_i:.3f} ({pp(mr_i, mr_b)}) and balanced accuracy "
         f"by {pp(it['balanced_accuracy'], bt['balanced_accuracy'])}. "
         + ("The limitation was addressed: every class is now detected. " if not it["classes_with_zero_recall"] else
            f"Classes still not detected: {', '.join(it['classes_with_zero_recall'])}. ")
-        + f"Majority-class recall changed as follows: " + ", ".join(f"{c} {pp(it['per_class'][c]['recall'], bt['per_class'][c]['recall'])}" for c in ("NV", "MEL", "BCC"))
-        + ", which is the expected trade-off of re-weighting.")
+        + f"Recall on the larger classes changed as follows: " + ", ".join(f"{c} {pp(it['per_class'][c]['recall'], bt['per_class'][c]['recall'])}" for c in ("NV", "MEL", "BCC", "BKL"))
+        + "." + (f" The losses ({', '.join(lost)}) are the usual price of giving rare classes more weight." if lost else "")
+        + f" The weakest class is now {weak} (recall {it['per_class'][weak]['recall']:.3f}).")
     if A:
         at = A["test"]
         doc.add_paragraph(
@@ -250,7 +276,8 @@ def isic_part(doc, rd: Path, lab: Path | None):
         db = sum(rob["baseline"][p]["macro_f1_drop"] for p in perts) / len(perts)
         di = sum(rob["improved"][p]["macro_f1_drop"] for p in perts) / len(perts)
         doc.add_paragraph(f"L3 robustness: average macro-F1 drop over {len(perts)} perturbations is {db:+.3f} (original) vs {di:+.3f} (improved)"
-                          + (", so the improved model is more stable." if di < db else ", so robustness did not improve."))
+                          + (", so the improved model is more stable on average." if di < db else ", so average robustness did not improve.")
+                          + rob_detail(rob, perts))
     doc.add_paragraph(
         f"Cost: the architecture is unchanged, so parameters, FLOPs and inference time stay the same "
         f"({bc['test_ms_per_image_batched']:.2f} vs {ic['test_ms_per_image_batched']:.2f} ms/image). Training took "
@@ -260,6 +287,9 @@ def isic_part(doc, rd: Path, lab: Path | None):
         f"model reaches {it['macro_f1']:.3f} with 10 epochs and about half of the data, so part of the gap is the smaller training budget.")
     doc.add_heading("Remaining limitations and future work", 2)
     for t in ["Training budget is still 10 epochs and ≤3,000 images per class; training on all data for more epochs is the obvious next step.",
+              *([f"Melanoma recall is still only {it['per_class']['MEL']['recall']:.3f} ({bt['per_class']['MEL']['recall']:.3f} with the original recipe), too low for any clinical use."]
+                if it["per_class"]["MEL"]["recall"] < 0.7 else []),
+              "One seed per configuration: the confidence intervals cover the choice of test images, not the variation between training runs.",
               "Image-level split: ISIC 2019 contains several images of the same lesion, so a lesion-level split would give a stricter estimate.",
               "The ISIC probabilities are not calibrated; the DermaMNIST lab shows temperature scaling is a one-parameter fix, and a tuned malignant-decision threshold would make the outputs more usable.",
               "Grad-CAM at 7×7 resolution is coarse; higher-resolution methods (e.g. Grad-CAM++ on stage 3) or lesion segmentation masks could be used to check whether attention lies on the lesion.",

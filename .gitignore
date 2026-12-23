@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
-results/
+results/**/*.pt
+results/**/*.npy
 work/
 *.pt
 *.npy

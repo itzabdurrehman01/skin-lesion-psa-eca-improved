@@ -13,7 +13,9 @@ from PIL import Image
 from lab_common import (CLASS_NAMES, CLASSES, MALIGNANT, ZOO_COLOR, data_ready, dataset, display_images, get_model, label_of,
                         missing_data_note, missing_runs_note, zoo_runs)
 from skinlesion.lab import introspect as I
-from ui import FONT_BODY, HEMA, INK, PLOT_CFG, RULE, html, plot_style
+from nav import view_of
+from skinlesion.lab.diagnose import BadImage, frame, open_image
+from ui import FONT_BODY, HEMA, INK, PLOT_CFG, RULE, callout, html, plot_style
 
 html("""<div class="mast slim"><div><h1>Inside the network</h1>
 <p>Pick a trained model and one test image, then look at what happens between the pixels and the answer:
@@ -75,12 +77,14 @@ with c2:
 with c3:
     pool = np.flatnonzero(labels == CLASSES.index(cls))
     k = st.number_input(f"Image number (1 to {len(pool)})", 1, len(pool), 1)
-up = st.file_uploader("Or upload your own image (it is shrunk to the model's input size)", type=["jpg", "jpeg", "png"])
+up = st.file_uploader("Or upload your own image (it is shrunk to the model's input size)", type=["jpg", "jpeg", "png", "webp", "bmp"])
 if up is not None:
-    im = Image.open(up).convert("RGB")
-    s = min(im.size)
-    im = im.crop(((im.width - s) // 2, (im.height - s) // 2, (im.width + s) // 2, (im.height + s) // 2)).resize((64, 64), Image.LANCZOS)
-    a64, truth = np.asarray(im), None
+    try:
+        im = frame(open_image(up.getvalue()))
+    except BadImage as e:
+        callout(str(e), "stop")
+        st.stop()
+    a64, truth = np.array(im.resize((64, 64), Image.BICUBIC)), None
 else:
     idx = int(pool[int(k) - 1])
     a64, truth = imgs64[idx], CLASSES[int(labels[idx])]
@@ -93,11 +97,10 @@ with torch.no_grad():
 pred = int(probs.argmax())
 color = ZOO_COLOR.get(pick, HEMA)
 
-t_pred, t_maps, t_emb, t_adv, t_arch = st.tabs(["Prediction and heatmaps", "Feature maps and filters", "Embedding space",
-                                                 "Adversarial attack", "Architecture"])
+view = view_of("inside")
 
 # ------------------------------------------------------------------ prediction + heatmaps
-with t_pred:
+if view == "heatmaps":
     a, b = st.columns([1, 1.3], gap="large")
     with a:
         order = np.argsort(probs)[::-1]
@@ -132,10 +135,10 @@ with t_pred:
         else:
             st.image(big(a64), caption="The image (64 px, enlarged)", width=224)
             st.info("This model has no convolutional feature maps, so Grad-CAM does not apply. Its weights are shown on the "
-                    "Feature maps and filters tab.")
+                    "Feature maps and filters view.")
 
 # ------------------------------------------------------------------ feature maps + filters
-with t_maps:
+if view == "features":
     if getattr(model, "conv", False):
         layers = I.conv_layers(model)
         lay = st.select_slider("Layer (from input to output)", layers, value=layers[min(1, len(layers) - 1)])
@@ -164,7 +167,7 @@ with t_maps:
                      width="stretch")
 
 # ------------------------------------------------------------------ embedding space
-with t_emb:
+if view == "embedding":
     @st.cache_data(show_spinner="Embedding the test set")
     def emb(name: str, key: float):
         m, _, _ = get_model(name)
@@ -196,7 +199,7 @@ with t_emb:
                "softmax regression's 'embedding' is the raw pixels, for comparison.")
 
 # ------------------------------------------------------------------ adversarial
-with t_adv:
+if view == "attack":
     eps = st.slider("Attack strength ε (out of 255 per pixel)", 0, 16, 2)
     x01 = x8.float() / 255
     adv, delta, padv = I.fgsm(model, x01, pred, eps / 255, data.mean, data.std)  # push away from the current answer
@@ -217,7 +220,7 @@ with t_adv:
                "increases the loss for the model's current answer. The attacked image is shown at the model's input resolution.")
 
 # ------------------------------------------------------------------ architecture
-with t_arch:
+if view == "layers":
     tbl = pd.DataFrame(I.layer_table(model, spec.size))
     total = int(sum(p.numel() for p in model.parameters()))
     html(f"<p>{label_of(runs[pick])}: <b>{total:,}</b> trainable parameters in {len(tbl)} layers, "

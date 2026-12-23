@@ -55,7 +55,7 @@ def experiment_runs() -> dict:
     out: dict = {}
     for n, r in all_runs().items():
         g = r["spec"].get("group")
-        if g and g not in ("zoo", "playground"):
+        if g and g not in ("zoo", "playground", "main"):
             out.setdefault(g, []).append(r)
     try:
         sys.path.insert(0, str(ROOT / "scripts"))

@@ -1,16 +1,23 @@
 """Overview: what is in the app and where each deep learning idea from the course appears."""
 from __future__ import annotations
 
-import pandas as pd
+import json
+
 import streamlit as st
 
-from lab_common import data_ready, experiment_runs, label_of, zoo_runs
-from ui import SCOPE, html
+from lab_common import LAB_DIR, data_ready, experiment_runs, label_of, zoo_runs
+from nav import PAGES
+from ui import SCOPE, fact, facts, html
 
 html(f"""<div class="mast"><div><h1>SkinLesion Lab</h1>
-<p>A deep learning course project on skin lesion images. We reproduced the PSA-ECA attention network of Liu et al. (2025),
-found where it fails, improved it, and built a lab around it: <b>six architectures and seven one-factor experiments</b> trained
-here on DermaMNIST, tools to look inside each network, and a page to train your own.</p></div>{SCOPE}</div>""")
+<p>Can a small neural network tell a harmless mole from a skin cancer? This course project rebuilds a published attention network,
+improves it, and tests every training choice along the way. Put your own photo under the lens, or look at the evidence.</p></div>{SCOPE}</div>""")
+with st.container(horizontal=True, gap="small"):
+    if st.button("Analyse an image", type="primary", icon=":material/center_focus_strong:"):
+        st.switch_page(PAGES["analyse"])
+    if st.button("Train a model", icon=":material/model_training:"):
+        st.switch_page(PAGES["train"])
+st.write("")
 
 zoo = zoo_runs() if data_ready() else {}
 groups = experiment_runs() if data_ready() else {}
@@ -20,52 +27,58 @@ if zoo:
     unique = {round(r["train_time_s"], 3): r for r in list(zoo.values()) + [r for v in groups.values() for r in v]}
     n_runs = len(unique)  # the reference CNN appears in several experiments but is trained once
     total_min = sum(unique) / 60
-    html(f"""<div class="facts">
-<div><b>{len(zoo)}</b><span>architectures in the model zoo</span></div>
-<div><b>{len(groups)}</b><span>one-factor experiments</span></div>
-<div><b>{t['macro_f1']:.3f}</b><span>best test macro-F1, {label_of(zoo[best])}</span></div>
-<div><b>{t['accuracy']:.1%}</b><span>its test accuracy on 2,005 images</span></div>
-<div><b>{total_min:.0f} min</b><span>of CPU training, {n_runs} separate runs</span></div></div>""")
+    main = LAB_DIR / "analyser" / "analyser.json"
+    items = []
+    if main.exists():
+        m = json.load(open(main))
+        items = [fact(m["test"]["accuracy"] * 100, "test accuracy of the image analyser", 1, "%"),
+                 fact(m["test"]["macro_f1"], "its macro-F1 over seven classes", 3),
+                 fact(m["alert_test"]["sensitivity"] * 100, "of malignant test images raise its alert", 0, "%")]
+    else:
+        items = [fact(t["accuracy"] * 100, f"best lab test accuracy, {label_of(zoo[best])}", 1, "%"), fact(t["macro_f1"], "its macro-F1", 3)]
+    facts(*items, fact(n_runs, f"models trained for the lab, {total_min:.0f} CPU minutes"), fact(len(groups), "one-factor experiments"))
 
 st.markdown("### Where to find each idea from the course")
 rows = [
-    ("Linear models, softmax and cross-entropy", "Model zoo: softmax regression; Inside the network: class templates"),
-    ("Multilayer perceptrons", "Model zoo: MLP; Inside the network: first-layer weights"),
-    ("Convolution, pooling, receptive fields", "Model zoo: Simple CNN; Inside the network: filters and feature maps"),
-    ("Residual connections", "Model zoo: ResNet-20"),
-    ("Attention (pyramid split attention, ECA)", "Model zoo: PSA-ECA; PSA-ECA on ISIC 2019"),
-    ("Optimisers: SGD, momentum, Adam, AdamW", "Experiments: Optimiser"),
-    ("Learning rate and schedules", "Experiments: Learning rate, LR schedule"),
-    ("Batch normalisation and batch size", "Experiments: Batch normalisation, Batch size"),
-    ("Overfitting and regularisation (dropout, augmentation, weight decay)", "Experiments: Regularisation; Model zoo: learning curves"),
-    ("Class imbalance: weighted loss, focal loss, resampling", "Experiments: Class imbalance; Model zoo: our improvement"),
-    ("Evaluation: precision, recall, F1, AUC, confusion matrix, bootstrap CIs", "Model zoo: leaderboard and one model in depth"),
-    ("Calibration and temperature scaling", "Model zoo: reliability diagram"),
-    ("Explainability: Grad-CAM and saliency maps", "Inside the network: prediction and heatmaps"),
-    ("Representation learning", "Inside the network: embedding space (PCA)"),
-    ("Adversarial examples (FGSM)", "Model zoo: robustness curve; Inside the network: adversarial attack"),
-    ("Transfer learning", "PSA-ECA on ISIC 2019: ImageNet weights copied into the improved model"),
-    ("Hyper-parameter tuning in practice", "Train a model"),
+    ("Linear models, softmax, cross-entropy", [("Leaderboard", "zoo", "board"), ("Class templates", "inside", "features")]),
+    ("Multilayer perceptrons", [("Leaderboard", "zoo", "board"), ("First-layer weights", "inside", "features")]),
+    ("Convolution, pooling, receptive fields", [("Feature maps and filters", "inside", "features")]),
+    ("Residual connections and attention", [("Leaderboard", "zoo", "board"), ("PSA-ECA on ISIC 2019", "isic", "method")]),
+    ("Optimisers and learning rate", [("Optimiser", "experiments", "optimiser"), ("Learning rate", "experiments", "rate"), ("LR schedule", "experiments", "schedule")]),
+    ("Batch normalisation and batch size", [("Batch normalisation", "experiments", "batchnorm"), ("Batch size", "experiments", "batchsize")]),
+    ("Over-fitting and regularisation", [("Regularisation", "experiments", "regularisation"), ("Learning curves", "zoo", "curves")]),
+    ("Class imbalance", [("Class imbalance", "experiments", "imbalance"), ("Our improvement", "zoo", "recipe")]),
+    ("Evaluation: F1, AUC, confusion matrix", [("Results by class", "zoo", "classes"), ("One model in depth", "zoo", "depth")]),
+    ("Calibration and temperature scaling", [("Reliability diagram", "zoo", "depth")]),
+    ("Ensembles and test-time augmentation", [("Analyse an image", "analyse", "")]),
+    ("Explainability: Grad-CAM and saliency", [("Prediction and heatmaps", "inside", "heatmaps")]),
+    ("Representation learning", [("Embedding space", "inside", "embedding")]),
+    ("Adversarial examples", [("Adversarial noise", "zoo", "noise"), ("Adversarial attack", "inside", "attack")]),
+    ("Transfer learning", [("Method and team", "isic", "method")]),
+    ("Tuning hyper-parameters", [("Train a model", "train", "")]),
 ]
-st.dataframe(pd.DataFrame(rows, columns=["Concept", "Where it is in the app"]), hide_index=True, width="stretch",
-             height=38 * (len(rows) + 1))
+html('<table class="index">' + "".join(
+    f"<tr><td>{idea}</td><td>" + "".join(f'<a href="{page}{f"?view={v}" if v else ""}" target="_self">{lab}</a>' for lab, page, v in links) + "</td></tr>"
+    for idea, links in rows) + "</table>")
 
 a, b = st.columns(2, gap="large")
 with a:
     st.markdown("""
 ### The two datasets
 **DermaMNIST** (MedMNIST v3, Yang et al. 2023) holds 10,015 dermatoscope images from HAM10000 in seven classes, with an
-official 7,007 / 1,003 / 2,005 split. The lab trains on it at 32×32 pixels so every model fits a laptop CPU.
+official 7,007 / 1,003 / 2,005 split. The lab experiments use it at 32×32 pixels so every model fits a laptop CPU; the image
+analyser's two networks use the full 64×64.
 
 **ISIC 2019** holds 25,331 full-resolution images in eight classes. The full-size PSA-ECA models are trained on it in
-Google Colab with a GPU (see the notebook in `notebooks/`), and their results appear on the PSA-ECA on ISIC 2019 page.
+Google Colab with a GPU (see the notebook in `notebooks/`). Original and improved models are compared on the
+[PSA-ECA on ISIC 2019](isic?view=compare) page.
 """)
 with b:
     st.markdown("""
 ### How to retrain everything
 ```
-python scripts/train_lab.py            # the model zoo and all experiments, about 50 minutes on a CPU
-python scripts/train_lab.py --part zoo # only the six architectures
+python scripts/train_lab.py            # everything, about 2.5 hours on a laptop CPU
+python scripts/build_analyser.py       # then this, for the Analyse page
 ```
 Each run writes its weights, epoch log, test predictions and metrics to `results_lab/<run>/`.
 """)

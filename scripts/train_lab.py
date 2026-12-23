@@ -3,6 +3,7 @@
     python scripts/train_lab.py                       # everything, about 40 minutes on a laptop CPU
     python scripts/train_lab.py --part zoo            # only the model zoo
     python scripts/train_lab.py --part experiments    # only the one-factor experiments
+    python scripts/train_lab.py --part main           # only the two 64 px models used to analyse uploaded images
     python scripts/train_lab.py --quick               # 2 epochs on 600 images, to check the pipeline
 
 Results go to results_lab/<run>/ (model.pt, history.csv, metrics.json, test_probs.npy); the app reads them.
@@ -35,6 +36,13 @@ ZOO = [
     RunSpec("psa_eca_improved", "psa_eca", "PSA-ECA, improved recipe", epochs=15, loss="focal", aug="strong",
             dropout=0.3, weight_decay=1e-2, warmup_epochs=1, select="macro_f1",
             note="Our improvement: class-balanced focal loss, strong augmentation, AdamW + cosine, picked by macro-F1."),
+]
+
+# ------------------------------------------------------------------ main models: the pair behind the app's "Analyse an image" page
+_MAIN = dict(arch="cnn", group="main", width=32, size=64, epochs=40, lr=2e-3, weight_decay=1e-2, warmup_epochs=1, aug="strong", dropout=0.3)
+MAIN = [
+    RunSpec("main_ce", title="CNN 64 px, cross-entropy", note="Tuned for overall accuracy.", **_MAIN),
+    RunSpec("main_focal", title="CNN 64 px, class-balanced focal loss", loss="focal", note="Tuned for the rare classes.", **_MAIN),
 ]
 
 # ------------------------------------------------------------------ experiments: change one factor of a reference CNN
@@ -77,7 +85,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "results_lab"))
     ap.add_argument("--data", default=str(DEFAULT_PATH))
-    ap.add_argument("--part", choices=["all", "zoo", "experiments"], default="all")
+    ap.add_argument("--part", choices=["all", "zoo", "experiments", "main"], default="all")
     ap.add_argument("--only", nargs="*", help="run names to train")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--threads", type=int, default=8)
@@ -86,8 +94,15 @@ def main(argv=None):
     torch.set_num_threads(a.threads)
     if not Path(a.data).exists():
         sys.exit(f"Dataset missing: {a.data}\nDownload it from {URL} into the data folder.")
-    data = load(a.data, limit=600 if a.quick else None)
-    runs = (ZOO if a.part in ("all", "zoo") else []) + (EXPERIMENTS if a.part in ("all", "experiments") else [])
+    datasets = {}
+
+    def data_for(size):
+        if size not in datasets:
+            datasets[size] = load(a.data, size=size, limit=600 if a.quick else None)
+        return datasets[size]
+
+    runs = (ZOO if a.part in ("all", "zoo") else []) + (EXPERIMENTS if a.part in ("all", "experiments") else []) \
+        + (MAIN if a.part in ("all", "main") else [])
     # runs marked _ref share the reference recipe: train it once and copy
     out = Path(a.out)
     done_ref = None
@@ -113,7 +128,7 @@ def main(argv=None):
             json.dump(m, open(d / "metrics.json", "w"), indent=1)
             print(f"{spec.name}: copied from the reference run")
             continue
-        res = train(spec, data, d)
+        res = train(spec, data_for(spec.size), d)
         if is_ref:
             done_ref = d
         print(f"== {spec.name}: test acc {res['test']['accuracy']:.4f}  macro-F1 {res['test']['macro_f1']:.4f}  "

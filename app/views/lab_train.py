@@ -73,7 +73,8 @@ if go_:
     sub = Derma(Split(data.train.x[idx], data.train.y[idx]), data.val, data.test, data.mean, data.std)
     st.markdown(f"### Training {name}")
     bar = st.progress(0.0, text="Starting")
-    chart = st.empty()
+    with st.container(key="live"):
+        chart = st.empty()
     rows = []
 
     def draw(h: pd.DataFrame, final=False):
@@ -86,6 +87,7 @@ if go_:
         plot_style(fig, 320)
         fig.update_xaxes(range=[0.8, epochs + 0.2], dtick=1 if epochs <= 10 else 2)
         fig.update_annotations(font=dict(family=FONT_DISPLAY, size=15))
+        fig.update_layout(margin_t=46)
         chart.plotly_chart(fig, width="stretch", config=PLOT_CFG, key=f"live_{len(h)}_{final}")
 
     def on_epoch(row):

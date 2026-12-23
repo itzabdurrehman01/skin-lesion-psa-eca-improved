@@ -1,0 +1,188 @@
+{
+  "baseline": {
+    "clean": {
+      "accuracy": 0.4766801322071245,
+      "macro_f1": 0.32969554391252415,
+      "balanced_accuracy": 0.33386083743842365,
+      "macro_f1_drop": 0.0
+    },
+    "rotate 90": {
+      "accuracy": 0.4744766801322071,
+      "macro_f1": 0.3278953922718616,
+      "balanced_accuracy": 0.33125735495347564,
+      "macro_f1_drop": 0.0018001516406625506
+    },
+    "rotate 180": {
+      "accuracy": 0.4700697759823724,
+      "macro_f1": 0.32480068610777646,
+      "balanced_accuracy": 0.3291707717569786,
+      "macro_f1_drop": 0.004894857804747688
+    },
+    "vertical flip": {
+      "accuracy": 0.4766801322071245,
+      "macro_f1": 0.3371423804537839,
+      "balanced_accuracy": 0.3381778530377668,
+      "macro_f1_drop": -0.0074468365412597715
+    },
+    "darker (x0.6)": {
+      "accuracy": 0.38266617701065003,
+      "macro_f1": 0.21289481581173736,
+      "balanced_accuracy": 0.24459975369458126,
+      "macro_f1_drop": 0.11680072810078679
+    },
+    "brighter (x1.4)": {
+      "accuracy": 0.29012118986412044,
+      "macro_f1": 0.13968735780063318,
+      "balanced_accuracy": 0.18092261904761905,
+      "macro_f1_drop": 0.19000818611189096
+    },
+    "low contrast (x0.6)": {
+      "accuracy": 0.3305178112376056,
+      "macro_f1": 0.22287390155208123,
+      "balanced_accuracy": 0.22813526272578,
+      "macro_f1_drop": 0.10682164236044292
+    },
+    "gaussian noise (s=15)": {
+      "accuracy": 0.4050679397723099,
+      "macro_f1": 0.2609495464193323,
+      "balanced_accuracy": 0.266550697865353,
+      "macro_f1_drop": 0.06874599749319182
+    },
+    "blur (r=2)": {
+      "accuracy": 0.455012853470437,
+      "macro_f1": 0.3086322985875207,
+      "balanced_accuracy": 0.3239162561576355,
+      "macro_f1_drop": 0.02106324532500342
+    },
+    "JPEG q=20": {
+      "accuracy": 0.4865956665442527,
+      "macro_f1": 0.3323811620010796,
+      "balanced_accuracy": 0.33768934729064043,
+      "macro_f1_drop": -0.0026856180885554415
+    }
+  },
+  "improved": {
+    "clean": {
+      "accuracy": 0.5526992287917738,
+      "macro_f1": 0.5006089381318578,
+      "balanced_accuracy": 0.5389008620689655,
+      "macro_f1_drop": 0.0
+    },
+    "rotate 90": {
+      "accuracy": 0.5471905986044804,
+      "macro_f1": 0.49477314960543145,
+      "balanced_accuracy": 0.5322540366721401,
+      "macro_f1_drop": 0.005835788526426355
+    },
+    "rotate 180": {
+      "accuracy": 0.5449871465295629,
+      "macro_f1": 0.4958298713566903,
+      "balanced_accuracy": 0.5371490147783251,
+      "macro_f1_drop": 0.004779066775167484
+    },
+    "vertical flip": {
+      "accuracy": 0.5438854204921043,
+      "macro_f1": 0.4956546742510841,
+      "balanced_accuracy": 0.5329163245758073,
+      "macro_f1_drop": 0.0049542638807736905
+    },
+    "darker (x0.6)": {
+      "accuracy": 0.5328681601175175,
+      "macro_f1": 0.4512995994973533,
+      "balanced_accuracy": 0.45934267241379306,
+      "macro_f1_drop": 0.049309338634504485
+    },
+    "brighter (x1.4)": {
+      "accuracy": 0.4902680866691149,
+      "macro_f1": 0.4564787369440148,
+      "balanced_accuracy": 0.5123410987958402,
+      "macro_f1_drop": 0.044130201187843
+    },
+    "low contrast (x0.6)": {
+      "accuracy": 0.5023870730811605,
+      "macro_f1": 0.4462230772314284,
+      "balanced_accuracy": 0.49363762315270937,
+      "macro_f1_drop": 0.054385860900429406
+    },
+    "gaussian noise (s=15)": {
+      "accuracy": 0.32794711715020197,
+      "macro_f1": 0.16158508554033996,
+      "balanced_accuracy": 0.20501488095238096,
+      "macro_f1_drop": 0.33902385259151785
+    },
+    "blur (r=2)": {
+      "accuracy": 0.41828865222181416,
+      "macro_f1": 0.3038028531685407,
+      "balanced_accuracy": 0.4001941365626711,
+      "macro_f1_drop": 0.19680608496331709
+    },
+    "JPEG q=20": {
+      "accuracy": 0.5640837311788469,
+      "macro_f1": 0.49111926287719654,
+      "balanced_accuracy": 0.4936333470169677,
+      "macro_f1_drop": 0.009489675254661267
+    }
+  },
+  "improved_no_pretrain": {
+    "clean": {
+      "accuracy": 0.4781491002570694,
+      "macro_f1": 0.38647569029989126,
+      "balanced_accuracy": 0.4125762862616311,
+      "macro_f1_drop": 0.0
+    },
+    "rotate 90": {
+      "accuracy": 0.4755784061696658,
+      "macro_f1": 0.38868286453819245,
+      "balanced_accuracy": 0.4088707580733443,
+      "macro_f1_drop": -0.0022071742383011905
+    },
+    "rotate 180": {
+      "accuracy": 0.4722732280572898,
+      "macro_f1": 0.3884009174478685,
+      "balanced_accuracy": 0.41130730021893813,
+      "macro_f1_drop": -0.0019252271479772154
+    },
+    "vertical flip": {
+      "accuracy": 0.47998531031950054,
+      "macro_f1": 0.3938912877939861,
+      "balanced_accuracy": 0.42170823070607555,
+      "macro_f1_drop": -0.007415597494094817
+    },
+    "darker (x0.6)": {
+      "accuracy": 0.43224384869629084,
+      "macro_f1": 0.3096299930538251,
+      "balanced_accuracy": 0.312515907224959,
+      "macro_f1_drop": 0.07684569724606616
+    },
+    "brighter (x1.4)": {
+      "accuracy": 0.40616966580976865,
+      "macro_f1": 0.34687179486628616,
+      "balanced_accuracy": 0.4017783593322386,
+      "macro_f1_drop": 0.039603895433605096
+    },
+    "low contrast (x0.6)": {
+      "accuracy": 0.3995593095850165,
+      "macro_f1": 0.32029414077397483,
+      "balanced_accuracy": 0.3427091885604817,
+      "macro_f1_drop": 0.06618154952591643
+    },
+    "gaussian noise (s=15)": {
+      "accuracy": 0.44326110907087773,
+      "macro_f1": 0.3733827474484609,
+      "balanced_accuracy": 0.3751479542966612,
+      "macro_f1_drop": 0.013092942851430367
+    },
+    "blur (r=2)": {
+      "accuracy": 0.4667645978699963,
+      "macro_f1": 0.3754956764046887,
+      "balanced_accuracy": 0.4123546113847838,
+      "macro_f1_drop": 0.010980013895202534
+    },
+    "JPEG q=20": {
+      "accuracy": 0.4832904884318766,
+      "macro_f1": 0.3960721734739058,
+      "balanced_accuracy": 0.4254631910235358,
+      "macro_f1_drop": -0.009596483174014514
+    }
+  }
+}

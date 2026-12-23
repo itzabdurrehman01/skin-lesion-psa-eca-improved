@@ -23,6 +23,22 @@ The project has two parts:
 
 These stay the same in both models: the architecture (dropout 0.3 before the classifier is the only addition), the dataset, the split (seed 42, same images as Assignment 2), image size 224, batch size 32 and 10 epochs. An **ablation** (`improved_no_pretrain`) separates the effect of transfer learning from the other changes.
 
+## Results (ISIC 2019, Colab GPU, 2,723 test images)
+
+| | Original | Improved, no ImageNet weights | Improved |
+|---|---:|---:|---:|
+| Accuracy | 0.477 | 0.478 | **0.553** |
+| Balanced accuracy | 0.334 | 0.413 | **0.539** |
+| Macro-F1 (95% CI) | 0.330 (0.307-0.353) | 0.386 (0.362-0.410) | **0.501** (0.474-0.523) |
+| Macro AUC | 0.798 | 0.820 | **0.885** |
+| Malignant sensitivity / specificity | 0.683 / 0.661 | 0.671 / 0.688 | 0.691 / 0.793 |
+| Recall AK / DF / VASC / SCC | 0.16 / 0.04 / 0.34 / 0.00 | 0.29 / 0.17 / 0.66 / 0.16 | 0.42 / 0.54 / 0.80 / 0.26 |
+| Training time | 10.4 min | 14.7 min | 15.1 min |
+
+Same network, images and 10-epoch budget. The improvement over the original is significant (McNemar p = 1e-12).
+
+What did not improve: melanoma recall went from 0.48 to 0.46 and BCC from 0.60 to 0.56. The improved model also handles light and contrast changes better but is fragile to noise (macro-F1 0.16, original 0.26) and blur (0.30, original 0.31). The version without ImageNet weights is not (0.37 and 0.38), and noise and blur were not part of the training augmentation. Liu et al. report macro-F1 0.654 after 100 epochs on all the images.
+
 ## Layout
 
 ```
@@ -42,13 +58,16 @@ Lab_Project/
 │       ├── data.py        DermaMNIST loading and batch augmentation
 │       ├── models.py      softmax regression, MLP, CNN, ResNet-20, compact PSA-ECA
 │       ├── train.py       training loop, schedules, losses, calibration, FGSM
+│       ├── diagnose.py    reads one uploaded photo: decoding, ensemble, alert level, "not a lesion" check, similar images
 │       └── introspect.py  layer table, filters, feature maps, Grad-CAM, SmoothGrad, PCA, FGSM
+├── scripts/build_analyser.py  fits the analyser on the validation set and tests it
+├── scripts/test_uploads.py    checks uploads: broken files, formats, real lesions, non-skin pictures
 ├── scripts/train_lab.py   trains the lab's model zoo and experiments on a CPU
 ├── notebooks/Lab_Project_Colab.ipynb   runs all experiments on a Colab GPU
-├── app/                   Streamlit interface (app.py, ui.py, views/ = one file per page)
+├── app/                   Streamlit interface (app.py, nav.py = sidebar map, ui.py = design, views/ = one file per page)
 ├── scripts/build_report.py   writes the Word report from results/
 ├── scripts/smoke_test.py     end-to-end code check on CPU with synthetic images
-├── results/               ISIC outputs (created by the notebook)
+├── results/               ISIC outputs from the Colab run (the 48 MB model weights are not in git)
 ├── data/                  dermamnist_64.npz (downloaded, not in git)
 └── results_lab/           DermaMNIST outputs (created by scripts/train_lab.py)
 ```
@@ -72,7 +91,8 @@ On Windows you can instead double-click `run_app.bat`: it installs any missing l
 
 Deep learning lab pages:
 
-* **Overview**: what is in the app, and where each course concept appears.
+* **Overview**: headline results, and links from each course concept to the page that shows it.
+* **Analyse an image**: upload one or more photos (JPG, PNG, WebP, BMP). Two 64×64 px networks read each from eight orientations and give the diagnosis, confidence, a malignancy alert, Grad-CAM and saliency under a lens, the most similar training images and a downloadable reading. Images that do not look like dermatoscope photos are turned away.
 * **Model zoo**: leaderboard, accuracy against balanced accuracy and macro-F1, size against skill, learning curves, per-class recall, our improvement repeated on DermaMNIST, confusion matrix, reliability diagram with temperature scaling, and FGSM robustness.
 * **Experiments**: optimiser, learning rate, schedule, class imbalance, regularisation, batch normalisation and batch size, each changing one setting of the same CNN.
 * **Inside the network**: prediction, Grad-CAM and SmoothGrad saliency, feature maps, first-layer filters, PCA embedding of the test set, an FGSM attack you control, and a layer-by-layer architecture table.
@@ -104,12 +124,25 @@ DermaMNIST (MedMNIST v3; Yang et al., *Scientific Data* 2023) holds 10,015 HAM10
 ```powershell
 # once: download the data (about 100 MB) into data/
 curl.exe -L -o data/dermamnist_64.npz "https://zenodo.org/records/10519652/files/dermamnist_64.npz?download=1"
-python scripts/train_lab.py              # all runs, about 75 minutes on a laptop CPU
+python scripts/train_lab.py              # all runs, about 2.5 hours on a laptop CPU
+python scripts/train_lab.py --part main  # only the two networks behind "Analyse an image", then:
+python scripts/build_analyser.py         # alert level, calibration, similar images
+python scripts/test_uploads.py           # upload checks
 python scripts/train_lab.py --part zoo   # only the six architectures
 python scripts/train_lab.py --quick      # 2 epochs on 600 images, to check the code
 ```
 
 The trained lab models are included in `results_lab/`, so the app works straight after cloning; only the images need downloading. Every run keeps the epoch with the best validation score and saves `model.pt`, `history.csv`, `metrics.json` (test metrics with bootstrap intervals, calibration, FGSM curve, latency) and `test_probs.npy` in `results_lab/<run>/`.
+
+### Image analyser (64×64 px, test set of 2,005 images)
+
+| | Accuracy | Balanced accuracy | Macro-F1 | Macro AUC |
+|---|---:|---:|---:|---:|
+| Network A, cross-entropy, 8 views | 0.788 | 0.582 | 0.602 | 0.948 |
+| Network B, class-balanced focal loss, 8 views | 0.747 | 0.662 | 0.576 | 0.937 |
+| **Both together (used in the app)** | 0.779 | 0.631 | 0.611 | 0.947 |
+
+The malignancy alert fires for 90.8% of malignant and 26.0% of harmless test images. Exact melanoma recall is 0.50, so half of the melanomas get another name, even when the alert fires.
 
 ### Results (CPU, 32×32 px, test set of 2,005 images)
 

@@ -1,0 +1,25 @@
+model,class,precision,recall,f1,support,specificity,auc
+Original (baseline),MEL,0.5414,0.48,0.5088,600,0.8851,0.7975
+Original (baseline),NV,0.562,0.68,0.6154,600,0.8502,0.8673
+Original (baseline),BCC,0.4773,0.595,0.5297,600,0.8158,0.8269
+Original (baseline),AK,0.1688,0.1552,0.1617,174,0.9478,0.7986
+Original (baseline),BKL,0.3972,0.379,0.3879,525,0.8626,0.716
+Original (baseline),DF,0.1429,0.0417,0.0645,48,0.9955,0.7039
+Original (baseline),VASC,0.4048,0.34,0.3696,50,0.9906,0.8964
+Original (baseline),SCC,0.0,0.0,0.0,126,1.0,0.7751
+Improved w/o pretraining (ablation),MEL,0.5451,0.4633,0.5009,600,0.8907,0.7932
+Improved w/o pretraining (ablation),NV,0.6165,0.71,0.66,600,0.8752,0.8774
+Improved w/o pretraining (ablation),BCC,0.5302,0.5117,0.5208,600,0.8719,0.8366
+Improved w/o pretraining (ablation),AK,0.2404,0.2874,0.2618,174,0.938,0.8276
+Improved w/o pretraining (ablation),BKL,0.3742,0.3429,0.3579,525,0.8631,0.7088
+Improved w/o pretraining (ablation),DF,0.1096,0.1667,0.1322,48,0.9757,0.771
+Improved w/o pretraining (ablation),VASC,0.3708,0.66,0.4748,50,0.979,0.9229
+Improved w/o pretraining (ablation),SCC,0.2174,0.1587,0.1835,126,0.9723,0.8182
+Improved,MEL,0.6199,0.4567,0.5259,600,0.9209,0.8336
+Improved,NV,0.6593,0.745,0.6995,600,0.8912,0.9052
+Improved,BCC,0.6755,0.555,0.6093,600,0.9246,0.9019
+Improved,AK,0.312,0.4195,0.3578,174,0.9368,0.88
+Improved,BKL,0.4912,0.5314,0.5105,525,0.8685,0.7867
+Improved,DF,0.2016,0.5417,0.2938,48,0.9615,0.922
+Improved,VASC,0.6897,0.8,0.7407,50,0.9933,0.9855
+Improved,SCC,0.2727,0.2619,0.2672,126,0.9661,0.8671

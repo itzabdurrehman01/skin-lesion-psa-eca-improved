@@ -1,0 +1,33 @@
+{
+  "name": "baseline",
+  "description": "Assignment-2 re-implementation of Liu et al. (2025): trained from scratch, Adam 1e-4, plain cross-entropy, crop + horizontal flip, best epoch chosen by validation accuracy.",
+  "seed": 42,
+  "image_size": 224,
+  "resize_short": 256,
+  "max_per_class": 3000,
+  "split": [
+    0.6,
+    0.2,
+    0.2
+  ],
+  "batch_size": 32,
+  "epochs": 10,
+  "num_workers": 2,
+  "pretrained": false,
+  "dropout": 0.0,
+  "optimizer": "adam",
+  "lr": 0.0001,
+  "weight_decay": 0.0,
+  "scheduler": "none",
+  "warmup_epochs": 0,
+  "grad_clip": null,
+  "amp": true,
+  "loss": "ce",
+  "focal_gamma": 2.0,
+  "class_weighting": "none",
+  "cb_beta": 0.999,
+  "label_smoothing": 0.0,
+  "augmentation": "paper",
+  "select_metric": "accuracy",
+  "extra": {}
+}

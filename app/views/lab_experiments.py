@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from lab_common import CLASSES, VARIANT_COLORS, data_ready, experiment_runs, missing_data_note, missing_runs_note
+from nav import view_of
 from ui import INK, PLOT_CFG, html, plot_style
 
 INFO = {
@@ -50,7 +51,12 @@ if not groups:
     missing_runs_note()
     st.stop()
 
-g = st.pills("Experiment", list(groups), default=list(groups)[0], selection_mode="single") or list(groups)[0]
+SLUG = {"optimiser": "Optimiser", "rate": "Learning rate", "schedule": "LR schedule", "imbalance": "Class imbalance",
+        "regularisation": "Regularisation", "batchnorm": "Batch normalisation", "batchsize": "Batch size"}
+g = SLUG[view_of("experiments")]
+if g not in groups:
+    missing_runs_note()
+    st.stop()
 runs = groups[g]
 q, text = INFO.get(g, (g, ""))
 colors = {r["name"]: VARIANT_COLORS[k % len(VARIANT_COLORS)] for k, r in enumerate(runs)}

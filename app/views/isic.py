@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from skinlesion.config import CLASS_NAMES, CLASSES, MALIGNANT, PAPER_RESULTS  # noqa: E402
 from skinlesion.gradcam import explain, load_checkpoint, overlay  # noqa: E402
+from skinlesion.lab.diagnose import BadImage, open_image  # noqa: E402
+from nav import view_of  # noqa: E402
 from ui import (COLOR, EOSIN, FONT_DISPLAY, GRAPHITE, HEMA, INK, LABEL, ORDER, PLOT_CFG, REPO_URL, RULE, SCOPE, SLIDE,  # noqa: E402
                 dumbbells, html, lens, plot_style, tick_ring)
 
@@ -48,10 +50,13 @@ def available_models(rd: Path) -> dict:
     return {n: found[n] for n in sorted(found, key=lambda n: ORDER.index(n) if n in ORDER else 99)}
 
 
-# ------------------------------------------------------------------ sidebar
+# ------------------------------------------------------------------ header and settings
+html(f"""<div class="mast"><div><h1>PSA-ECA on ISIC 2019</h1>
+<p>Two versions of the multi-scale PSA-ECA network by Liu et al. (2025), trained on the same <b>ISIC 2019</b> dermoscopy images.
+Put a lesion under the lens to see what each model predicts and which part of the image it relied on.</p></div>{SCOPE}</div>""")
+
 rd_default = str(results_dir())
-with st.sidebar:
-    st.markdown("### ISIC results")
+with st.popover("Results folder and heatmap", icon=":material/tune:"):
     st.session_state["results_dir"] = st.text_input("Results folder", rd_default)
     rd = results_dir()
     models = available_models(rd)
@@ -64,14 +69,10 @@ with st.sidebar:
         html("<p class='fine'>No trained models in this folder yet.</p>")
     cam_alpha = st.slider("Heatmap strength", 0.0, 0.9, 0.5, 0.05)
 
-html(f"""<div class="mast"><div><h1>PSA-ECA on ISIC 2019</h1>
-<p>Two versions of the multi-scale PSA-ECA network by Liu et al. (2025), trained on the same <b>ISIC 2019</b> dermoscopy images.
-Put a lesion under the lens to see what each model predicts and which part of the image it relied on.</p></div>{SCOPE}</div>""")
-
 summary_path = rd / "summary.json"
 summary = load_summary(str(summary_path), summary_path.stat().st_mtime) if summary_path.exists() else None
 
-tab_dx, tab_res, tab_rob, tab_about = st.tabs(["Analyse an image", "Compare the models", "Robustness", "How it works"])
+view = view_of("isic")
 
 
 def empty_state():
@@ -85,14 +86,14 @@ def run(n):
 
 
 # ------------------------------------------------------------------ tab 1: analyse
-with tab_dx:
+if view == "image":
     if not models:
         empty_state()
     else:
         left, right = st.columns([1, 2.4], gap="large")
         with left:
             st.markdown("#### Choose an image")
-            up = st.file_uploader("Upload a dermoscopy image (JPG or PNG)", type=["jpg", "jpeg", "png"])
+            up = st.file_uploader("Upload a dermoscopy image (JPG, PNG, WebP or BMP)", type=["jpg", "jpeg", "png", "webp", "bmp"])
             sample = None
             test_csv = rd / "splits" / "test.csv"
             if test_csv.exists():
@@ -107,7 +108,10 @@ with tab_dx:
                         sample = sub.iloc[int(k) - 1]
             img, truth = None, None
             if up is not None:
-                img = Image.open(up).convert("RGB")
+                try:
+                    img = open_image(up.getvalue())
+                except BadImage as err:
+                    st.error(f"{up.name}: {err}")
             elif sample is not None:
                 img, truth = Image.open(sample.image_path).convert("RGB"), sample.class_name
             chosen = st.multiselect("Models to compare", list(models), default=list(models)[:2], format_func=lambda n: LABEL.get(n, n))
@@ -160,7 +164,7 @@ with tab_dx:
                 if len(outs) >= 2:
                     preds = {LABEL.get(n, n): CLASS_NAMES[CLASSES[e["pred_idx"]]] for n, e in outs.items()}
                     if len(set(preds.values())) == 1:
-                        st.markdown(f"Both models read this lesion as **{next(iter(preds.values()))}**.")
+                        st.markdown(f"{'Both' if len(outs) == 2 else 'All'} models read this lesion as **{next(iter(preds.values()))}**.")
                     else:
                         st.markdown("The models disagree: " + "; ".join(f"{k} says **{v}**" for k, v in preds.items()) + ".")
                 st.caption("The heatmap (Grad-CAM) shows which regions raised the predicted class's score; red counts most. "
@@ -170,7 +174,7 @@ with tab_dx:
 # ------------------------------------------------------------------ tab 2: compare
 
 
-with tab_res:
+if view == "compare":
     if not summary:
         empty_state()
     else:
@@ -220,7 +224,7 @@ and accuracy from {bt['accuracy']:.3f} to {it['accuracy']:.3f}. {missing}</p>"""
                                        text=[[f"{v:.2f}" if v >= 0.05 else "" for v in rv] for rv in cmn], texttemplate="%{text}", textfont=dict(size=10),
                                        customdata=cm.astype(int), hovertemplate="true %{y}, predicted %{x}: %{customdata} images<extra></extra>"))
             plot_style(fig, 400, yaxis=dict(autorange="reversed", title="true class"), xaxis=dict(title="predicted class", side="bottom"))
-            fig.update_layout(margin=dict(t=36, l=4, r=4, b=4), title=dict(text=LABEL.get(n, n), font=dict(family=FONT_DISPLAY, size=17), x=0))
+            fig.update_layout(margin=dict(t=52, l=18, r=22, b=16), title=dict(text=LABEL.get(n, n), font=dict(family=FONT_DISPLAY, size=17), x=0, xref="paper"))
             col.plotly_chart(fig, width="stretch", config=PLOT_CFG)
         st.caption("Each row is one true class and sums to 1. A strong diagonal means the model gets that class right.")
 
@@ -257,13 +261,22 @@ and accuracy from {bt['accuracy']:.3f} to {it['accuracy']:.3f}. {missing}</p>"""
 
 
 # ------------------------------------------------------------------ tab 3: robustness
-with tab_rob:
+if view == "robustness":
     rob = summary.get("robustness") if summary else None
     if not rob:
         html("<p class='fine'>Robustness results appear here after the notebook has run (<code>results/robustness.json</code>).</p>")
     else:
         html("""<p class="lede">The same test images, changed the way real dermatoscopes change them: turned, darker or brighter,
 noisy, out of focus or heavily compressed. A robust model keeps its score.</p>""")
+        if "baseline" in rob and "improved" in rob:
+            changed = [p for p in rob["baseline"] if p != "clean"]
+            worse = [p for p in changed if rob["improved"][p]["macro_f1"] < rob["baseline"][p]["macro_f1"]]
+            text = f"The improved model scores higher than the original on {len(changed) - len(worse)} of {len(changed)} changes."
+            if worse:
+                w = max(worse, key=lambda p: rob["improved"][p]["macro_f1_drop"])
+                text += (f" It scores lower on {' and '.join(worse)}: with {w} its macro-F1 falls from "
+                         f"{rob['improved']['clean']['macro_f1']:.3f} to {rob['improved'][w]['macro_f1']:.3f}.")
+            st.markdown(text)
         names = [n for n in ORDER if n in rob]
         perts = list(rob[names[0]].keys())
         fig = go.Figure()
@@ -283,7 +296,7 @@ noisy, out of focus or heavily compressed. A robust model keeps its score.</p>""
 
 
 # ------------------------------------------------------------------ tab 4: how it works
-with tab_about:
+if view == "method":
     a, b2 = st.columns([1.5, 1], gap="large")
     with a:
         st.markdown("""

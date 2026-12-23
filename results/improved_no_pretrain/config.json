@@ -1,0 +1,33 @@
+{
+  "name": "improved_no_pretrain",
+  "description": "Ablation: the improved recipe WITHOUT ImageNet transfer (isolates imbalance handling + augmentation).",
+  "seed": 42,
+  "image_size": 224,
+  "resize_short": 256,
+  "max_per_class": 3000,
+  "split": [
+    0.6,
+    0.2,
+    0.2
+  ],
+  "batch_size": 32,
+  "epochs": 10,
+  "num_workers": 2,
+  "pretrained": false,
+  "dropout": 0.3,
+  "optimizer": "adamw",
+  "lr": 0.0003,
+  "weight_decay": 0.01,
+  "scheduler": "cosine",
+  "warmup_epochs": 1,
+  "grad_clip": 5.0,
+  "amp": true,
+  "loss": "focal",
+  "focal_gamma": 2.0,
+  "class_weighting": "effective",
+  "cb_beta": 0.999,
+  "label_smoothing": 0.0,
+  "augmentation": "strong",
+  "select_metric": "macro_f1",
+  "extra": {}
+}
