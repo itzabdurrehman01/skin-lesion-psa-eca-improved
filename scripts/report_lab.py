@@ -357,7 +357,38 @@ def section(doc, lab: Path, num: int, table, fig, heading=None):
               "the predicted class's score (bottom).", 16)
     except Exception as e:  # the figure needs the dataset file; the rest of the section does not
         doc.add_paragraph(f"[Grad-CAM figure skipped: {e}]")
+    gate_section(doc, lab, num, table, H)
     return {"best": best, "zoo": zoo, "groups": groups}
+
+
+def gate_section(doc, lab, num, table, H):
+    """The skin-lesion check. Needs scripts/train_gate.py, build_analyser.py and test_uploads.py to have been run."""
+    files = [lab / "gate" / "gate.json", lab / "gate" / "uploads.json", lab / "analyser" / "analyser.json"]
+    if not all(f.exists() for f in files):
+        return
+    g, u, a = (json.load(open(f)) for f in files)
+    H(f"{num}.5 Rejecting images that are not skin lesions", 2)
+    doc.add_paragraph(
+        "The softmax probabilities of a classifier always sum to one, so a network trained only on lesions names a lesion in any picture. In our app, "
+        "the original ISIC model read a test poster as melanoma with 100% confidence. High confidence is therefore no evidence that the input is valid. "
+        "We added a separate gate: a small four-stage CNN (64×64 input) that decides whether an upload is a skin lesion before any diagnosis is shown.")
+    doc.add_paragraph(
+        "Training used the 7,007 DermaMNIST training lesions, varied in colour, zoom and sharpness, against 7,000 other pictures: generated posters "
+        "(some skin-coloured, some containing lesion photos), documents, charts, screens and patterns, and crops of photographs. The idea follows outlier "
+        "exposure (Hendrycks et al. 2019). The threshold was set on validation lesions. On the image analyser page a second check also applies: the "
+        f"Mahalanobis distance of the networks' features from the training images (Lee et al. 2018), with a limit of {a['distance_limit']:.1f}.")
+    n_test = sum(int(c["support"]) for c in a["test"]["per_class"].values()) if all("support" in c for c in a["test"]["per_class"].values()) else None
+    table(doc, [["Test (pictures not used to train the gate)", "Result"],
+                ["Posters refused by the gate", f"{u['posters_refused']} of {u['posters']}"],
+                ["All non-lesion pictures refused by the gate alone", f"{u['others_refused_by_gate']} of {u['others']}"],
+                ["All non-lesion pictures refused by the two checks together", f"{u['others_refused_by_both']} of {u['others']}"],
+                ["ISIC 2019 lesions accepted by the gate", f"{u['isic_accepted']} of {u['isic']}"],
+                [f"DermaMNIST test lesions{f' (n = {n_test:,})' if n_test else ''} wrongly refused by the two checks together", f"{a['test_unfamiliar_rate']:.1%}"]],
+          widths=[12, 4.5])
+    doc.add_paragraph(
+        "The gate changes only whether a diagnosis is shown, not its accuracy, and a user can overrule it. It is not complete: a skin-pink abstract "
+        "wallpaper passed both checks, and random noise passed the gate alone. The non-lesion test set is small and most of its posters come from one "
+        "generator, the ISIC check covers one image per class, and ordinary phone photographs of skin were not tested.")
 
 
 REFERENCES = [
@@ -366,5 +397,7 @@ REFERENCES = [
     "Guo C., Pleiss G., Sun Y., Weinberger K. Q. On calibration of modern neural networks. ICML (2017).",
     "Goodfellow I. J., Shlens J., Szegedy C. Explaining and harnessing adversarial examples. ICLR (2015).",
     "Ioffe S., Szegedy C. Batch normalization. ICML (2015).",
+    "Hendrycks D., Mazeika M., Dietterich T. Deep anomaly detection with outlier exposure. ICLR (2019).",
+    "Lee K., Lee K., Lee H., Shin J. A simple unified framework for detecting out-of-distribution samples and adversarial attacks. NeurIPS (2018).",
     "Smilkov D., et al. SmoothGrad: removing noise by adding noise. arXiv:1706.03825 (2017).",
 ]

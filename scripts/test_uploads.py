@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import io
+import json
 import sys
 from pathlib import Path
 
@@ -160,20 +161,33 @@ def main():
     others = not_skin() | posters(Image.fromarray(imgs[3]))
     for p in sorted((ROOT / "results" / "figures").glob("*.png")) + sorted((ROOT / "results_lab" / "figures").glob("*.png")):
         others[f"figure {p.stem}"] = Image.open(p).convert("RGB")
-    by_gate = 0
+    by_gate = by_both = posters_out = posters_all = 0
+    missed = []
     for name, v in others.items():
         r = tool.analyse(open_image(save(v)))
         by_gate += r.skin < tool.gate.meta["threshold"]
+        by_both += r.unfamiliar
+        if "poster" in name:
+            posters_all += 1
+            posters_out += r.unfamiliar and r.skin < tool.gate.meta["threshold"]
+        if not r.unfamiliar:
+            missed.append(name)
         check(r.unfamiliar, f"{name}: {r.skin:.0%} lesion, difference {r.distance:.0f}" + ("" if r.unfamiliar else f"  -> read as {r.code} {r.confidence:.0%}"))
     check(by_gate >= 0.95 * len(others), f"the gate alone turns away {by_gate} of {len(others)} (it is the only check on the ISIC and Inside pages)")
 
     print("5. ISIC 2019 lesions from other dermatoscopes")
+    isic = []
     gallery = ROOT / "results" / "figures" / "gradcam_gallery.png"
     if gallery.exists():
         g = Image.open(gallery).convert("RGB")
         for i, c in enumerate(("MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC")):
             v = tool.gate.score(g.crop((34, 46 + i * 400, 389, 400 + i * 400)))
-            check(v >= tool.gate.meta["threshold"], f"{c}: {v:.0%} lesion")
+            isic.append(v >= tool.gate.meta["threshold"])
+            check(isic[-1], f"{c}: {v:.0%} lesion")
+
+    json.dump({"lesions": tot, "lesions_turned_away": int(unfam), "balanced_accuracy": bal, "others": len(others), "others_refused_by_gate": int(by_gate),
+               "others_refused_by_both": int(by_both), "posters": posters_all, "posters_refused": int(posters_out), "missed": missed,
+               "isic": len(isic), "isic_accepted": int(sum(isic))}, open(Path(a.lab) / "gate" / "uploads.json", "w"), indent=1)
 
     print(f"\n{len(fails)} problem(s)" if fails else "\nAll upload checks passed")
     sys.exit(bool(fails))

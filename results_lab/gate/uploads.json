@@ -1,0 +1,15 @@
+{
+ "lesions": 84,
+ "lesions_turned_away": 2,
+ "balanced_accuracy": 0.630952380952381,
+ "others": 59,
+ "others_refused_by_gate": 57,
+ "others_refused_by_both": 58,
+ "posters": 24,
+ "posters_refused": 24,
+ "missed": [
+  "wallpaper img34"
+ ],
+ "isic": 8,
+ "isic_accepted": 8
+}
